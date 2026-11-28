@@ -33,9 +33,20 @@ class AppState extends ChangeNotifier {
 
   // Getters
   Meeting? get activeMeeting => _activeMeeting;
+  Meeting? get lastMeeting {
+    if (_meetings.isEmpty) return null;
+    final sorted = [..._meetings]
+      ..sort((a, b) {
+        final c = b.createdAt.compareTo(a.createdAt);
+        return c != 0 ? c : b.meetingDate.compareTo(a.meetingDate);
+      });
+    return sorted.first;
+  }
   List<Meeting> get meetings => List.unmodifiable(_meetings);
   List<TaskItem> get tasks => List.unmodifiable(_tasks);
   List<Member> get members => List.unmodifiable(_members);
+  List<Member> get activeMembers => List.unmodifiable(_members.where((m) => m.isActive));
+  List<Member> get pastMembers => List.unmodifiable(_members.where((m) => !m.isActive));
   List<ActivityLog> get activityLogs => List.unmodifiable(_activityLogs);
   List<ConnectedDevice> get connectedDevices => List.unmodifiable(_connectedDevices);
   List<UserAccount> get accounts => List.unmodifiable(_accounts);
@@ -592,6 +603,62 @@ class AppState extends ChangeNotifier {
     return err;
   }
 
+  /// Admin Only: Delete the most recently convened/last meeting and its tasks/logs
+  Future<String?> deleteLastMeeting() async {
+    if (!isAdmin) {
+      return 'Unauthorized: Only the Admin account can delete the last meeting.';
+    }
+    final target = lastMeeting;
+    if (target == null) {
+      return 'No meetings found to delete.';
+    }
+
+    final now = DateTime.now();
+    final enqueueOffline = _authToken == null;
+
+    final removedTasks = _tasks.where((t) => t.meetingId == target.id).toList();
+    final removedLogs = _activityLogs.where((a) => a.meetingId == target.id).toList();
+
+    _meetings.removeWhere((m) => m.id == target.id);
+    _tasks.removeWhere((t) => t.meetingId == target.id);
+    _activityLogs.removeWhere((a) => a.meetingId == target.id);
+    if (_activeMeeting?.id == target.id) {
+      _activeMeeting = _meetings.cast<Meeting?>().firstWhere(
+            (m) => m?.status == 'In Progress',
+            orElse: () => null,
+          );
+    }
+
+    if (LocalDatabase.instance.isReady) {
+      for (final t in removedTasks) {
+        LocalDatabase.instance.insertTask(
+          t.copyWith(isDeleted: true, updatedAt: now, version: t.version + 1, deviceId: _settings.deviceId),
+          enqueueOutbox: enqueueOffline,
+        );
+      }
+      for (final a in removedLogs) {
+        LocalDatabase.instance.insertActivityLog(
+          a.copyWith(isDeleted: true, updatedAt: now, version: a.version + 1, deviceId: _settings.deviceId),
+          enqueueOutbox: enqueueOffline,
+        );
+      }
+      LocalDatabase.instance.insertMeeting(
+        target.copyWith(isDeleted: true, updatedAt: now, version: target.version + 1, deviceId: _settings.deviceId),
+        enqueueOutbox: enqueueOffline,
+      );
+    }
+
+    _recordLocalAccountActivity(
+      actionType: 'MEETING_DELETED',
+      targetInfo: target.title.isNotEmpty ? target.title : target.id,
+      details: 'Admin deleted last meeting "${target.title.isNotEmpty ? target.title : target.id}".',
+    );
+
+    final err = await SyncService.instance.deleteLastMeetingOnServer();
+    notifyListeners();
+    return err;
+  }
+
   void _onDevicesUpdated(List<ConnectedDevice> devices) {
     _connectedDevices = devices;
     notifyListeners();
@@ -1025,32 +1092,81 @@ class AppState extends ChangeNotifier {
   }
 
   void toggleMemberActive(String memberId) {
+    if (!isAdmin) return;
     final idx = _members.indexWhere((m) => m.id == memberId);
     if (idx != -1) {
-      _members[idx] = _members[idx].copyWith(
-        isActive: !_members[idx].isActive,
+      final newActive = !_members[idx].isActive;
+      final m = _members[idx].copyWith(
+        isActive: newActive,
         updatedAt: DateTime.now(),
         version: _members[idx].version + 1,
         deviceId: _settings.deviceId,
       );
-      _persistMember(_members[idx]);
+      _members[idx] = m;
+      _persistMember(m);
+      _syncMemberAccountStatus(m, newActive);
       notifyListeners();
     }
   }
 
+  /// Admin Only: Remove member from active roster and preserve them in Past Members list
+  /// so all historical meetings and tasks assigned to them keep their identity.
   void deleteMember(String memberId) {
+    if (!isAdmin) return;
     final idx = _members.indexWhere((m) => m.id == memberId);
     if (idx != -1) {
-      final toDelete = _members[idx].copyWith(
-        isDeleted: true,
+      final archived = _members[idx].copyWith(
+        isActive: false,
+        isDeleted: false,
         updatedAt: DateTime.now(),
         version: _members[idx].version + 1,
         deviceId: _settings.deviceId,
       );
-      _members.removeAt(idx);
-      _persistMember(toDelete);
+      _members[idx] = archived;
+      _persistMember(archived);
+      _syncMemberAccountStatus(archived, false);
       notifyListeners();
     }
+  }
+
+  void restoreMember(String memberId) {
+    if (!isAdmin) return;
+    final idx = _members.indexWhere((m) => m.id == memberId);
+    if (idx != -1 && !_members[idx].isActive) {
+      final restored = _members[idx].copyWith(
+        isActive: true,
+        updatedAt: DateTime.now(),
+        version: _members[idx].version + 1,
+        deviceId: _settings.deviceId,
+      );
+      _members[idx] = restored;
+      _persistMember(restored);
+      _syncMemberAccountStatus(restored, true);
+      notifyListeners();
+    }
+  }
+
+  void _syncMemberAccountStatus(Member member, bool isActive) {
+    final cleanEmail = member.email.trim().toLowerCase();
+    final accIdx = _accounts.indexWhere(
+      (a) => a.memberId == member.id || (cleanEmail.isNotEmpty && a.email.toLowerCase() == cleanEmail),
+    );
+    String targetId = member.id;
+    if (accIdx != -1) {
+      targetId = _accounts[accIdx].id;
+      _accounts[accIdx] = _accounts[accIdx].copyWith(isActive: isActive, updatedAt: DateTime.now());
+      if (LocalDatabase.instance.isReady) {
+        LocalDatabase.instance.saveAccounts(_accounts);
+      }
+    }
+    _recordLocalAccountActivity(
+      actionType: isActive ? 'MEMBER_RESTORED' : 'MEMBER_ARCHIVED',
+      targetInfo: cleanEmail.isNotEmpty ? cleanEmail : member.name,
+      details: isActive
+          ? 'Admin restored ${member.name} to Active Members.'
+          : 'Admin moved ${member.name} to Past Members.',
+    );
+    SyncService.instance.updateMemberAccountStatus(accountOrMemberId: targetId, isActive: isActive);
   }
 
   Member? getMember(String id) {

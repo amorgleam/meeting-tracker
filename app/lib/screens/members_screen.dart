@@ -10,176 +10,249 @@ class MembersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final members = appState.members;
+    final activeMembers = appState.activeMembers;
+    final pastMembers = appState.pastMembers;
     final allTasks = appState.tasks;
 
-    return Container(
-      color: InstitutionalTheme.creamBackground,
-      child: Column(
-        children: [
-          // Header Ribbon
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            decoration: const BoxDecoration(
-              color: InstitutionalTheme.creamSurface,
-              border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'INSTITUTIONAL MEMBERS ROSTER',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: InstitutionalTheme.primaryNavy,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Accredited Committee Members & Task Assignees (${members.length} Total Enrolled)',
-                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                if (appState.isAdmin)
-                  ElevatedButton.icon(
-                    onPressed: () => _showMemberDialog(context, appState),
-                    icon: const Icon(Icons.person_add, size: 16),
-                    label: const Text('ENROLL MEMBER'),
-                  ),
-              ],
-            ),
-          ),
-
-          // Members Roster List
-          Expanded(
-            child: members.isEmpty
-                ? const Center(child: Text('No members enrolled.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(24),
-                    itemCount: members.length,
-                    itemBuilder: (context, index) {
-                      final member = members[index];
-                      final assignedCount = allTasks
-                          .where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id))
-                          .length;
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(
-                            color: member.isActive ? InstitutionalTheme.borderLedger : Colors.grey[300]!,
+    return DefaultTabController(
+      length: 2,
+      child: Container(
+        color: InstitutionalTheme.creamBackground,
+        child: Column(
+          children: [
+            // Header Ribbon
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              decoration: const BoxDecoration(
+                color: InstitutionalTheme.creamSurface,
+                border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'INSTITUTIONAL MEMBERS ROSTER',
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: InstitutionalTheme.primaryNavy,
                           ),
-                          borderRadius: BorderRadius.circular(3),
                         ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: member.isActive ? InstitutionalTheme.primaryNavy : Colors.grey[400],
-                              child: Text(
-                                member.name.isNotEmpty ? member.name[0] : '?',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        member.name,
-                                        style: TextStyle(
-                                          fontFamily: 'serif',
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: member.isActive ? InstitutionalTheme.primaryNavy : Colors.grey[600],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: member.isActive ? InstitutionalTheme.bgCompleted : Colors.grey[200],
-                                          borderRadius: BorderRadius.circular(2),
-                                        ),
-                                        child: Text(
-                                          member.isActive ? 'ACTIVE' : 'DEACTIVATED',
-                                          style: TextStyle(
-                                            color: member.isActive ? InstitutionalTheme.statusCompleted : Colors.grey[700],
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${member.designation} • ${member.email}',
-                                    style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: InstitutionalTheme.creamSurface,
-                                border: Border.all(color: InstitutionalTheme.borderLedger),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                              child: Text(
-                                '$assignedCount Tasks Assigned',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            if (appState.isAdmin) ...[
-                              IconButton(
-                                tooltip: 'Edit Member / Reset Password',
-                                icon: const Icon(Icons.edit, size: 18, color: InstitutionalTheme.primaryNavy),
-                                onPressed: () => _showMemberDialog(context, appState, existing: member),
-                              ),
-                              IconButton(
-                                tooltip: 'Change Member Password (Admin Only)',
-                                icon: const Icon(Icons.vpn_key_outlined, size: 18, color: InstitutionalTheme.goldDark),
-                                onPressed: () => _showResetPasswordDialog(context, appState, member),
-                              ),
-                              IconButton(
-                                tooltip: member.isActive ? 'Deactivate Member' : 'Reactivate Member',
-                                icon: Icon(
-                                  member.isActive ? Icons.toggle_on : Icons.toggle_off,
-                                  size: 28,
-                                  color: member.isActive ? InstitutionalTheme.statusCompleted : Colors.grey,
-                                ),
-                                onPressed: () => appState.toggleMemberActive(member.id),
-                              ),
-                              IconButton(
-                                tooltip: 'Remove / Delete Member',
-                                icon: const Icon(Icons.delete_outline, size: 20, color: InstitutionalTheme.statusEliminated),
-                                onPressed: () => _confirmDeleteMember(context, appState, member),
-                              ),
-                            ],
-                          ],
+                        const SizedBox(height: 3),
+                        Text(
+                          '${activeMembers.length} Active Members • ${pastMembers.length} Past Members (Historical Assignees Preserved)',
+                          style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
-          ),
-        ],
+                  if (appState.isAdmin)
+                    ElevatedButton.icon(
+                      onPressed: () => _showMemberDialog(context, appState),
+                      icon: const Icon(Icons.person_add, size: 16),
+                      label: const Text('ENROLL MEMBER'),
+                    ),
+                ],
+              ),
+            ),
+
+            // Active vs Past Members Tab Bar
+            Container(
+              color: Colors.white,
+              child: TabBar(
+                labelColor: InstitutionalTheme.primaryNavy,
+                unselectedLabelColor: InstitutionalTheme.textMuted,
+                indicatorColor: InstitutionalTheme.primaryNavy,
+                indicatorWeight: 2.5,
+                labelStyle: const TextStyle(fontFamily: 'serif', fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                tabs: [
+                  Tab(text: 'ACTIVE MEMBERS (${activeMembers.length})'),
+                  Tab(text: 'PAST MEMBERS (${pastMembers.length})'),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+
+            // Tab Views: Active Roster vs Archived Past Members
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildMemberList(
+                    context,
+                    appState,
+                    activeMembers,
+                    allTasks,
+                    isPastList: false,
+                    emptyText: 'No active members currently enrolled.',
+                  ),
+                  _buildMemberList(
+                    context,
+                    appState,
+                    pastMembers,
+                    allTasks,
+                    isPastList: true,
+                    emptyText: 'No past members archived. Removed members appear here so past meeting tasks retain their assignees.',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildMemberList(
+    BuildContext context,
+    AppState appState,
+    List<Member> members,
+    List allTasks, {
+    required bool isPastList,
+    required String emptyText,
+  }) {
+    if (members.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(emptyText, textAlign: TextAlign.center, style: const TextStyle(color: InstitutionalTheme.textMuted)),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(24),
+      itemCount: members.length,
+      itemBuilder: (context, index) {
+        final member = members[index];
+        final assignedCount = allTasks
+            .where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id))
+            .length;
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(
+              color: isPastList ? Colors.grey[300]! : InstitutionalTheme.borderLedger,
+            ),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: isPastList ? Colors.grey[500] : InstitutionalTheme.primaryNavy,
+                child: Text(
+                  member.name.isNotEmpty ? member.name[0] : '?',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          member.name,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: isPastList ? Colors.grey[700] : InstitutionalTheme.primaryNavy,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isPastList ? const Color(0xFFFEF3C7) : InstitutionalTheme.bgCompleted,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: Text(
+                            isPastList ? 'PAST MEMBER' : 'ACTIVE',
+                            style: TextStyle(
+                              color: isPastList ? const Color(0xFF92400E) : InstitutionalTheme.statusCompleted,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${member.designation} • ${member.email}',
+                      style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Wrap(
+                spacing: 4,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: InstitutionalTheme.creamSurface,
+                      border: Border.all(color: InstitutionalTheme.borderLedger),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Text(
+                      '$assignedCount Tasks Assigned',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                    ),
+                  ),
+                  if (appState.isAdmin) ...[
+                    IconButton(
+                      tooltip: 'Edit Member / Reset Password',
+                      icon: const Icon(Icons.edit, size: 18, color: InstitutionalTheme.primaryNavy),
+                      onPressed: () => _showMemberDialog(context, appState, existing: member),
+                    ),
+                    if (!isPastList) ...[
+                      IconButton(
+                        tooltip: 'Change Member Password (Admin Only)',
+                        icon: const Icon(Icons.vpn_key_outlined, size: 18, color: InstitutionalTheme.goldDark),
+                        onPressed: () => _showResetPasswordDialog(context, appState, member),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove to Past Members List',
+                        icon: const Icon(Icons.person_remove_outlined, size: 20, color: InstitutionalTheme.statusEliminated),
+                        onPressed: () => _confirmDeleteMember(context, appState, member),
+                      ),
+                    ] else
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          appState.restoreMember(member.id);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${member.name} restored to Active Members.'),
+                              backgroundColor: InstitutionalTheme.statusCompleted,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.restore, size: 16, color: InstitutionalTheme.statusCompleted),
+                        label: const Text('RESTORE', style: TextStyle(fontSize: 11, color: InstitutionalTheme.statusCompleted)),
+                      ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -409,12 +482,13 @@ class MembersScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: InstitutionalTheme.creamCard,
         title: const Text(
-          'REMOVE MEMBER FROM ROSTER?',
+          'MOVE TO PAST MEMBERS?',
           style: TextStyle(fontFamily: 'serif', color: InstitutionalTheme.primaryNavy, fontSize: 16),
         ),
         content: Text(
-          'Are you sure you want to remove "${member.name}" from the institutional registry?\n\n'
-          'Their historical records and docket logs will be preserved for audit compliance, but they will no longer appear in active member rosters.',
+          'Move "${member.name}" to the Past Members list?\n\n'
+          '• They will no longer appear in future meetings, new task assignments, or active login.\n'
+          '• All past meetings and tasks assigned to them will preserve their name and records.',
           style: const TextStyle(fontSize: 13, color: InstitutionalTheme.textBody),
         ),
         actions: [
@@ -429,12 +503,12 @@ class MembersScreen extends StatelessWidget {
               appState.deleteMember(member.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Member "${member.name}" removed from registry.'),
+                  content: Text('Member "${member.name}" moved to Past Members list.'),
                   backgroundColor: InstitutionalTheme.primaryNavy,
                 ),
               );
             },
-            child: const Text('CONFIRM REMOVE'),
+            child: const Text('MOVE TO PAST MEMBERS'),
           ),
         ],
       ),

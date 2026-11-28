@@ -274,4 +274,62 @@ test('Admin can provision Member account, change passwords, and view Account Act
   assert.ok(activeMembers.length >= 1, 'Members must remain preserved after docket reset');
   assert.equal(activeTasks.length, 0, 'Tasks must be cleared after docket reset');
   assert.equal(activeMeetings.length, 0, 'Meetings must be cleared after docket reset');
+
+  // 8. Admin ONLY can delete the last meeting
+  const m1Res = await fetch(`${baseUrl}/api/v1/meetings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+    body: JSON.stringify({ meeting_date: new Date(Date.now() - 86400000).toISOString(), title: 'Earlier Session' })
+  });
+  assert.equal(m1Res.status, 201);
+  const m1 = await m1Res.json();
+
+  await new Promise(r => setTimeout(r, 15));
+  const m2Res = await fetch(`${baseUrl}/api/v1/meetings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+    body: JSON.stringify({ meeting_date: new Date().toISOString(), title: 'Latest Test Session' })
+  });
+  assert.equal(m2Res.status, 201);
+  const m2 = await m2Res.json();
+
+  const memberDelRes = await fetch(`${baseUrl}/api/v1/meetings/last`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${memberToken}` }
+  });
+  assert.equal(memberDelRes.status, 403);
+
+  const adminDelRes = await fetch(`${baseUrl}/api/v1/meetings/last`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${adminToken}` }
+  });
+  assert.equal(adminDelRes.status, 200);
+  const delBody = await adminDelRes.json();
+  assert.equal(delBody.deleted_meeting_id, m2.id);
+
+  const listAfterDel = await (await fetch(`${baseUrl}/api/v1/meetings`)).json();
+  assert.equal(listAfterDel.some(m => m.id === m2.id), false);
+  assert.equal(listAfterDel.some(m => m.id === m1.id), true);
+
+  // 9. Admin archiving member disables login, restoring re-enables
+  const archDenied = await fetch(`${baseUrl}/api/v1/auth/accounts/${memberUser.id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${memberToken}` },
+    body: JSON.stringify({ is_active: false })
+  });
+  assert.equal(archDenied.status, 403);
+
+  const archOk = await fetch(`${baseUrl}/api/v1/auth/accounts/${memberUser.id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+    body: JSON.stringify({ is_active: false })
+  });
+  assert.equal(archOk.status, 200);
+
+  const loginWhilePast = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'member.jane', password: 'UpdatedPassword2' })
+  });
+  assert.equal(loginWhilePast.status, 403);
 });

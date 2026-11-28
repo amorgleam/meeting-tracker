@@ -39,6 +39,33 @@ class ActivityLog {
     this.deviceId = 'local',
   });
 
+  ActivityLog copyWith({
+    DateTime? updatedAt,
+    int? version,
+    bool? isDeleted,
+    String? deviceId,
+  }) {
+    return ActivityLog(
+      id: id,
+      taskId: taskId,
+      meetingId: meetingId,
+      taskTitle: taskTitle,
+      oldState: oldState,
+      newState: newState,
+      userId: userId,
+      userName: userName,
+      timestamp: timestamp,
+      note: note,
+      isOverride: isOverride,
+      overrideReason: overrideReason,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deviceId: deviceId ?? this.deviceId,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

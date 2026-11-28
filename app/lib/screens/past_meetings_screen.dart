@@ -48,6 +48,18 @@ class PastMeetingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (appState.isAdmin && appState.lastMeeting != null) ...[
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: InstitutionalTheme.statusEliminated,
+                      side: const BorderSide(color: InstitutionalTheme.statusEliminated),
+                    ),
+                    onPressed: () => _confirmDeleteLastMeeting(context, appState),
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: const Text('DELETE LAST MEETING'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -62,6 +74,7 @@ class PastMeetingsScreen extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final meeting = meetings[index];
                       final isCurrentActive = appState.activeMeeting?.id == meeting.id;
+                      final isLastMeeting = appState.lastMeeting?.id == meeting.id;
                       final newTasks = appState.getNewTasksForMeeting(targetMeeting: meeting);
                       final carriedTasks = appState.getCarriedForwardTasks(targetMeeting: meeting);
                       final workDoneLogs = appState.getWorkDoneForMeeting(meeting.id);
@@ -113,7 +126,10 @@ class PastMeetingsScreen extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         Text(
                                           meeting.title.isNotEmpty ? meeting.title : 'Institutional Session',
@@ -124,7 +140,6 @@ class PastMeetingsScreen extends StatelessWidget {
                                             color: InstitutionalTheme.primaryNavy,
                                           ),
                                         ),
-                                        const SizedBox(width: 10),
                                         if (isCurrentActive)
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -140,12 +155,12 @@ class PastMeetingsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 10),
                                     // Counts row
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
                                       children: [
                                         _badge('${newTasks.length} New Tasks', InstitutionalTheme.primaryNavy),
-                                        const SizedBox(width: 8),
                                         _badge('${carriedTasks.length} Carried Tasks', InstitutionalTheme.goldDark),
-                                        const SizedBox(width: 8),
                                         _badge('${workDoneLogs.length} Actions Logged', const Color(0xFF0F766E)),
                                       ],
                                     ),
@@ -155,21 +170,33 @@ class PastMeetingsScreen extends StatelessWidget {
 
                               const SizedBox(width: 16),
 
-                              // Open Details Button
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: InstitutionalTheme.primaryNavy,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (ctx) => MeetingDetailScreen(meeting: meeting),
+                              // Actions Column
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  if (appState.isAdmin && isLastMeeting)
+                                    IconButton(
+                                      tooltip: 'Delete Last Meeting (Admin Only)',
+                                      onPressed: () => _confirmDeleteLastMeeting(context, appState),
+                                      icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated),
                                     ),
-                                  );
-                                },
-                                icon: const Icon(Icons.arrow_forward, size: 16),
-                                label: const Text('OPEN PROCEEDINGS'),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: InstitutionalTheme.primaryNavy,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (ctx) => MeetingDetailScreen(meeting: meeting),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.arrow_forward, size: 16),
+                                    label: const Text('OPEN PROCEEDINGS'),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -177,6 +204,44 @@ class PastMeetingsScreen extends StatelessWidget {
                       );
                     },
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteLastMeeting(BuildContext context, AppState appState) {
+    final target = appState.lastMeeting;
+    if (!appState.isAdmin || target == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: const Text(
+          'DELETE LAST MEETING (ADMIN ONLY)',
+          style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.statusEliminated, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Delete "${target.title.isNotEmpty ? target.title : 'Latest Meeting'}" and all tasks/activity logs created in it?\n\nAll members and earlier meetings remain untouched.',
+          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final err = await appState.deleteLastMeeting();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? 'Last meeting removed.'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.primaryNavy,
+                  ),
+                );
+              }
+            },
+            child: const Text('DELETE LAST MEETING'),
           ),
         ],
       ),

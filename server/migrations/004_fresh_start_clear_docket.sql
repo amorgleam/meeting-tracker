@@ -33,3 +33,4 @@ BEGIN
     ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
+

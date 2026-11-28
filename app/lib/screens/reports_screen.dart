@@ -201,15 +201,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               _TableHeader('PENDING'),
                             ],
                           ),
-                          ...appState.members.where((m) => m.isActive).map((member) {
+                          ...appState.members
+                              .where((m) =>
+                                  m.isActive ||
+                                  appState.tasks.any((t) => !t.isDeleted && t.assignedMemberIds.contains(m.id)))
+                              .map((member) {
                             final memberTasks = appState.tasks.where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id)).toList();
                             final mComp = memberTasks.where((t) => t.status == 'Completed').length;
                             final mProg = memberTasks.where((t) => t.status == 'In Progress').length;
                             final mPend = memberTasks.where((t) => t.status == 'Pending').length;
+                            final statusSuffix = member.isActive ? '' : ' [Past Member]';
 
                             return TableRow(
                               children: [
-                                _TableCell('${member.name} (${member.designation})', isBold: true),
+                                _TableCell('${member.name} (${member.designation})$statusSuffix', isBold: true),
                                 _TableCell('${memberTasks.length}', align: TextAlign.center),
                                 _TableCell('$mComp', align: TextAlign.center, color: InstitutionalTheme.statusCompleted),
                                 _TableCell('$mProg', align: TextAlign.center, color: InstitutionalTheme.statusInProgress),

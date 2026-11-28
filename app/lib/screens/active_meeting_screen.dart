@@ -173,6 +173,14 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                       icon: const Icon(Icons.stop_circle_outlined, size: 16),
                       label: const Text('ADJOURN SESSION'),
                     ),
+                    if (appState.isAdmin && appState.lastMeeting?.id == meeting.id) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Delete Last Meeting (Admin Only)',
+                        onPressed: () => _confirmDeleteLastMeeting(context, appState),
+                        icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated),
+                      ),
+                    ],
                   ],
                 );
 
@@ -1133,6 +1141,44 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
               appState.endMeeting();
             },
             child: const Text('SEAL & ADJOURN'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteLastMeeting(BuildContext context, AppState appState) {
+    final target = appState.lastMeeting;
+    if (!appState.isAdmin || target == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: const Text(
+          'DELETE LAST MEETING (ADMIN ONLY)?',
+          style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.statusEliminated, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Permanently delete "${target.title.isNotEmpty ? target.title : 'Current Session'}" and all tasks/activity logs created in it?\n\nAll members and earlier meetings remain intact.',
+          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final err = await appState.deleteLastMeeting();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? 'Last meeting deleted.'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.primaryNavy,
+                  ),
+                );
+              }
+            },
+            child: const Text('DELETE MEETING'),
           ),
         ],
       ),

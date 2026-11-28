@@ -324,6 +324,58 @@ router.put('/accounts/:id/password', verifyToken, requireRole(['ADMIN']), async 
   }
 });
 
+// PUT /api/v1/auth/accounts/:id/status - Admin only: archive to Past Members or restore to Active
+router.put('/accounts/:id/status', verifyToken, requireRole(['ADMIN']), async (req, res) => {
+  const targetId = req.params.id;
+  const { is_active } = req.body || {};
+  if (typeof is_active !== 'boolean') {
+    return res.status(400).json({ error: 'Bad Request', message: 'is_active boolean is required.' });
+  }
+  const now = new Date().toISOString();
+  try {
+    let targetUser = null;
+    if (db.isInMemoryFallback()) {
+      targetUser = db.memoryStore.users.get(targetId) ||
+        Array.from(db.memoryStore.users.values()).find(u => u.member_id === targetId && !u.is_deleted);
+      if (!targetUser) {
+        return res.status(404).json({ error: 'Not Found', message: 'Account not found.' });
+      }
+      targetUser.is_active = is_active;
+      targetUser.updated_at = now;
+    } else {
+      const findRes = await db.query(
+        'SELECT id, email, name, role FROM users WHERE (id = $1 OR member_id = $1) AND is_deleted = FALSE LIMIT 1;',
+        [targetId]
+      );
+      targetUser = findRes.rows[0];
+      if (!targetUser) {
+        return res.status(404).json({ error: 'Not Found', message: 'Account not found.' });
+      }
+      await db.query(
+        'UPDATE users SET is_active = $1, updated_at = $2 WHERE id = $3;',
+        [is_active, now, targetUser.id]
+      );
+    }
+
+    await recordAccountActivity({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      actionType: is_active ? 'MEMBER_RESTORED' : 'MEMBER_ARCHIVED',
+      targetInfo: targetUser.email,
+      details: is_active
+        ? `Admin restored ${targetUser.name} (${targetUser.email}) to Active Members.`
+        : `Admin moved ${targetUser.name} (${targetUser.email}) to Past Members.`,
+      req,
+    });
+
+    res.json({ status: 'ok', is_active });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  }
+});
+
 // PUT /api/v1/auth/admin-password - Admin only convenience route to update Admin password
 router.put('/admin-password', verifyToken, requireRole(['ADMIN']), async (req, res) => {
   const { new_password } = req.body || {};

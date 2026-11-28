@@ -7,6 +7,7 @@ const router = express.Router();
 const db = require('../db');
 const { verifyToken, requireRole } = require('../auth');
 const { broadcast } = require('../websocket');
+const { recordAccountActivity } = require('../utils/accountActivity');
 const { v4: uuidv4 } = require('uuid');
 
 // GET /api/v1/meetings - List meetings
@@ -22,6 +23,115 @@ router.get('/', async (req, res) => {
       meetings = result.rows;
     }
     res.json(meetings);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  }
+});
+
+// DELETE /api/v1/meetings/last - Admin Only: Delete the most recent meeting and its tasks/logs
+router.delete('/last', verifyToken, requireRole(['ADMIN']), async (req, res) => {
+  const now = new Date().toISOString();
+  const deviceId = req.headers['x-device-id'] || 'SERVER_ADMIN';
+  try {
+    let target = null;
+
+    if (db.isInMemoryFallback()) {
+      const candidates = Array.from(db.memoryStore.meetings.values())
+        .filter(m => !m.is_deleted)
+        .sort((a, b) => {
+          const c = new Date(b.created_at || b.meeting_date) - new Date(a.created_at || a.meeting_date);
+          return c !== 0 ? c : new Date(b.meeting_date) - new Date(a.meeting_date);
+        });
+      target = candidates[0] || null;
+
+      if (!target) {
+        return res.status(404).json({ error: 'Not Found', message: 'No meetings found to delete.' });
+      }
+
+      db.memoryStore.meetings.set(target.id, {
+        ...target,
+        is_deleted: true,
+        updated_at: now,
+        version: (target.version || 1) + 1,
+        device_id: deviceId,
+      });
+
+      for (const [tid, t] of db.memoryStore.tasks.entries()) {
+        if (t.meeting_id === target.id && !t.is_deleted) {
+          db.memoryStore.tasks.set(tid, {
+            ...t,
+            is_deleted: true,
+            updated_at: now,
+            version: (t.version || 1) + 1,
+            device_id: deviceId,
+          });
+        }
+      }
+
+      for (const [aid, a] of db.memoryStore.activity_logs.entries()) {
+        if (a.meeting_id === target.id && !a.is_deleted) {
+          db.memoryStore.activity_logs.set(aid, {
+            ...a,
+            is_deleted: true,
+            updated_at: now,
+            version: (a.version || 1) + 1,
+            device_id: deviceId,
+          });
+        }
+      }
+    } else {
+      const findRes = await db.query(
+        'SELECT * FROM meetings WHERE is_deleted = FALSE ORDER BY created_at DESC, meeting_date DESC LIMIT 1;'
+      );
+      target = findRes.rows[0] || null;
+      if (!target) {
+        return res.status(404).json({ error: 'Not Found', message: 'No meetings found to delete.' });
+      }
+
+      await db.query(
+        `UPDATE activity_logs
+            SET is_deleted = TRUE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE meeting_id = $1 AND is_deleted = FALSE;`,
+        [target.id, deviceId]
+      );
+      await db.query(
+        `UPDATE tasks
+            SET is_deleted = TRUE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE meeting_id = $1 AND is_deleted = FALSE;`,
+        [target.id, deviceId]
+      );
+      await db.query(
+        `UPDATE meetings
+            SET is_deleted = TRUE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE id = $1;`,
+        [target.id, deviceId]
+      );
+    }
+
+    await recordAccountActivity({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      actionType: 'MEETING_DELETED',
+      targetInfo: target.title || target.id,
+      details: `Admin deleted last meeting "${target.title || target.id}".`,
+      deviceId,
+      platform: req.headers['x-device-platform'] || '',
+      req,
+    });
+
+    broadcast('entity_updated', {
+      entity_type: 'meeting',
+      payload: { ...target, is_deleted: true, updated_at: now },
+    });
+
+    res.json({
+      status: 'ok',
+      deleted_meeting_id: target.id,
+      title: target.title,
+      deleted_at: now,
+    });
   } catch (err) {
     res.status(500).json({ error: 'Internal Server Error', message: err.message });
   }

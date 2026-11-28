@@ -633,4 +633,36 @@ class SyncService {
       return 'Cleared locally (offline: $e).';
     }
   }
+
+  Future<String?> deleteLastMeetingOnServer() async {
+    if (_authToken == null) return null; // Synced via outbox when online
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/meetings/last');
+      final response = await http
+          .delete(url, headers: _deviceHeaders())
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message']?.toString() ?? 'Failed to delete last meeting on server.';
+    } catch (e) {
+      return 'Deleted locally (offline: $e).';
+    }
+  }
+
+  Future<void> updateMemberAccountStatus({
+    required String accountOrMemberId,
+    required bool isActive,
+  }) async {
+    if (_authToken == null) return;
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/auth/accounts/$accountOrMemberId/status');
+      await http
+          .put(
+            url,
+            headers: _deviceHeaders(includeContentType: true),
+            body: jsonEncode({'is_active': isActive}),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {}
+  }
 }

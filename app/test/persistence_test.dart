@@ -171,6 +171,40 @@ void main() {
       expect(appState.meetings, isEmpty);
       expect(appState.tasks, isEmpty);
       expect(appState.members.any((m) => m.email == 'bob@institution.gov'), isTrue);
+
+      // Member CANNOT delete last meeting; Admin CAN delete only the last meeting
+      final denyDel = await appState.deleteLastMeeting();
+      expect(denyDel, contains('Unauthorized'));
+
+      await appState.signOut();
+      await appState.signIn('admin', 'Admin@123');
+      final bobMember = appState.members.firstWhere((m) => m.email == 'bob@institution.gov');
+      final mFirst = appState.startMeeting(DateTime(2026, 11, 20), title: 'First Session');
+      appState.addMainTask(title: 'Legacy Task for Bob', assignedMemberIds: [bobMember.id]);
+      appState.endMeeting();
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final mSecond = appState.startMeeting(DateTime(2026, 11, 28), title: 'Test Last Session');
+      appState.addMainTask(title: 'Temp task in test meeting');
+      expect(appState.meetings.length, 2);
+
+      final delErr = await appState.deleteLastMeeting();
+      expect(delErr, isNull);
+      expect(appState.meetings.length, 1);
+      expect(appState.meetings.first.id, mFirst.id);
+      expect(appState.meetings.any((m) => m.id == mSecond.id), isFalse);
+      expect(appState.tasks.any((t) => t.title == 'Temp task in test meeting'), isFalse);
+      expect(appState.tasks.any((t) => t.title == 'Legacy Task for Bob'), isTrue);
+
+      // Removing a member moves them to Past Members while preserving past task assignee lookup
+      appState.deleteMember(bobMember.id);
+      expect(appState.activeMembers.any((m) => m.id == bobMember.id), isFalse);
+      expect(appState.pastMembers.any((m) => m.id == bobMember.id), isTrue);
+      expect(appState.getMember(bobMember.id)?.name, 'Bob Member');
+
+      appState.restoreMember(bobMember.id);
+      expect(appState.activeMembers.any((m) => m.id == bobMember.id), isTrue);
+      expect(appState.pastMembers.any((m) => m.id == bobMember.id), isFalse);
     });
   });
 }
