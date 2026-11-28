@@ -284,8 +284,18 @@ class LocalDbBackendIo implements LocalDbBackend {
   @override
   List<ActivityLog> getActivityLogs() {
     if (_db == null) return [];
-    final results = _db!.select('SELECT * FROM activity_logs ORDER BY timestamp DESC;');
+    final results = _db!.select('SELECT * FROM activity_logs WHERE is_deleted = 0 ORDER BY timestamp DESC;');
     return results.map((r) => ActivityLog.fromJson(Map<String, dynamic>.from(r))).toList();
+  }
+
+  @override
+  void clearDocketKeepMembers() {
+    if (_db == null) return;
+    _db!.execute('DELETE FROM activity_logs;');
+    _db!.execute('DELETE FROM tasks;');
+    _db!.execute('DELETE FROM meetings;');
+    _db!.execute("DELETE FROM outbox_queue WHERE entity_type IN ('meeting', 'task', 'activity_log');");
+    _db!.execute("DELETE FROM sync_metadata WHERE key = 'last_sync_token';");
   }
 
   void _enqueueOutbox(String entityType, String entityId, String op, Map<String, dynamic> payload) {

@@ -88,6 +88,16 @@ class AppState extends ChangeNotifier {
     try {
       await LocalDatabase.instance.init();
 
+      // One-time clean docket reset: keeps all member data, accounts, & settings intact
+      if (LocalDatabase.instance.getMetadata('fresh_start_2026_11_28') != '1') {
+        LocalDatabase.instance.clearDocketKeepMembers();
+        LocalDatabase.instance.setMetadata('fresh_start_2026_11_28', '1');
+        _meetings.clear();
+        _tasks.clear();
+        _activityLogs.clear();
+        _activeMeeting = null;
+      }
+
       final persistentDeviceId = LocalDatabase.instance.getOrCreateDeviceId();
       final savedSettings = LocalDatabase.instance.loadSettings();
       if (savedSettings != null) {
@@ -556,6 +566,28 @@ class AppState extends ChangeNotifier {
       );
     }
     await refreshAdminAccountsAndActivities();
+    notifyListeners();
+    return err;
+  }
+
+  /// Admin Only: Remove all past/active meetings, tasks, and task activity logs while preserving all members
+  Future<String?> resetDocketKeepMembers() async {
+    if (!isAdmin) {
+      return 'Unauthorized: Only the Admin can reset meetings and tasks.';
+    }
+    _meetings.clear();
+    _tasks.clear();
+    _activityLogs.clear();
+    _activeMeeting = null;
+    if (LocalDatabase.instance.isReady) {
+      LocalDatabase.instance.clearDocketKeepMembers();
+    }
+    _recordLocalAccountActivity(
+      actionType: 'DOCKET_RESET',
+      targetInfo: 'meetings, tasks, activity_logs',
+      details: 'Admin cleared meetings and tasks for a fresh start (member data preserved).',
+    );
+    final err = await SyncService.instance.resetServerDocketKeepMembers();
     notifyListeners();
     return err;
   }
@@ -1139,277 +1171,20 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Seed Institutional Demo Data
+  // Seed Initial Institutional Directory (fresh start: no sample meetings or tasks)
   void _initSeedData() {
-    final now = DateTime.now();
-    final pastDate1 = now.subtract(const Duration(days: 45));
-    final pastDate2 = now.subtract(const Duration(days: 14));
-    final today = DateTime(now.year, now.month, now.day);
+    final pastDate1 = DateTime.now().subtract(const Duration(days: 45));
 
-    // 1. Members
+    // Starter Institutional Members (overwritten by local/cloud registry once present)
     final m1 = Member(id: 'm-1', name: 'Dr. Evelyn Vance', email: 'vance@institution.gov', designation: 'Secretary-General', createdAt: pastDate1, updatedAt: pastDate1);
     final m2 = Member(id: 'm-2', name: 'Prof. Marcus Chen', email: 'chen@institution.gov', designation: 'Director of Technology', createdAt: pastDate1, updatedAt: pastDate1);
     final m3 = Member(id: 'm-3', name: 'Hon. Alistair Finch', email: 'finch@institution.gov', designation: 'Head of Audit & Compliance', createdAt: pastDate1, updatedAt: pastDate1);
     final m4 = Member(id: 'm-4', name: 'Sarah Jenkins, Esq.', email: 'jenkins@institution.gov', designation: 'Legal Counsel', createdAt: pastDate1, updatedAt: pastDate1);
     final m5 = Member(id: 'm-5', name: 'David Okafor', email: 'okafor@institution.gov', designation: 'Chief Operations Officer', createdAt: pastDate1, updatedAt: pastDate1);
     _members.addAll([m1, m2, m3, m4, m5]);
-
-    // 2. Past Meetings
-    final meet1 = Meeting(
-      id: 'meet-01',
-      meetingDate: pastDate1,
-      title: 'Board of Governors Session XLVIII',
-      attendeeMemberIds: [m1.id, m2.id, m3.id, m4.id],
-      status: 'Adjourned',
-      notes: 'Reviewed fiscal roadmap and security framework mandate.',
-      createdAt: pastDate1,
-      updatedAt: pastDate1,
-    );
-
-    final meet2 = Meeting(
-      id: 'meet-02',
-      meetingDate: pastDate2,
-      title: 'Executive Council Bi-Weekly Review',
-      attendeeMemberIds: [m1.id, m2.id, m5.id],
-      status: 'Adjourned',
-      notes: 'Monitored digital transformation rollout and campus audit.',
-      createdAt: pastDate2,
-      updatedAt: pastDate2,
-    );
-
-    // Active Meeting for Today
-    final meet3 = Meeting(
-      id: 'meet-03',
-      meetingDate: today,
-      title: 'Institutional Steering Committee - Regular Session',
-      attendeeMemberIds: [m1.id, m2.id, m3.id, m4.id, m5.id],
-      status: 'In Progress',
-      notes: 'Convened to deliberate carried docket items and infrastructure directives.',
-      createdAt: today,
-      updatedAt: today,
-    );
-
-    _meetings.addAll([meet3, meet2, meet1]);
-    _activeMeeting = meet3;
-
-    // 3. Tasks from Past Meeting 1 (carried forward!)
-    final t1 = TaskItem(
-      id: 't-1',
-      meetingId: meet1.id,
-      title: 'Establish Central Institutional Repository and Disaster Recovery',
-      description: 'Implement offline-capable synchronized storage for institutional proceedings.',
-      status: 'In Progress',
-      assignedMemberIds: [m2.id, m5.id],
-      note: 'Hardware installed; database clustering currently undergoing penetration testing.',
-      originMeetingDate: pastDate1,
-      deadline: now.add(const Duration(days: 7)),
-      createdAt: pastDate1,
-      updatedAt: pastDate2,
-    );
-
-    final t1_sub1 = TaskItem(
-      id: 't-1-s1',
-      meetingId: meet1.id,
-      parentTaskId: t1.id,
-      title: 'Procure high-availability server cluster',
-      status: 'Completed',
-      assignedMemberIds: [m5.id],
-      note: 'Dual rack units delivered and mounted in Vault B.',
-      originMeetingDate: pastDate1,
-      createdAt: pastDate1,
-      updatedAt: pastDate1,
-    );
-
-    final t1_sub2 = TaskItem(
-      id: 't-1-s2',
-      meetingId: meet1.id,
-      parentTaskId: t1.id,
-      title: 'Configure automated PostgreSQL WAL replication',
-      status: 'In Progress',
-      assignedMemberIds: [m2.id],
-      note: 'SSL certs verified; testing failover timing.',
-      originMeetingDate: pastDate1,
-      deadline: now.add(const Duration(days: 5)),
-      createdAt: pastDate1,
-      updatedAt: pastDate2,
-    );
-
-    // Task 2 from Past Meeting 2 (carried forward!)
-    final t2 = TaskItem(
-      id: 't-2',
-      meetingId: meet2.id,
-      title: 'Annual Statutory Governance Compliance Audit',
-      description: 'Review committee charter and audit regulatory filings.',
-      status: 'Pending',
-      assignedMemberIds: [m3.id, m4.id],
-      note: 'Awaiting certified filings from treasury sub-committee.',
-      originMeetingDate: pastDate2,
-      deadline: now.subtract(const Duration(days: 2)),
-      createdAt: pastDate2,
-      updatedAt: pastDate2,
-    );
-
-    final t2_sub1 = TaskItem(
-      id: 't-2-s1',
-      meetingId: meet2.id,
-      parentTaskId: t2.id,
-      title: 'Collate Q3 and Q4 committee voting minutes',
-      status: 'Pending',
-      assignedMemberIds: [m4.id],
-      note: 'Draft transcripts gathered; awaiting final seal.',
-      originMeetingDate: pastDate2,
-      deadline: now.subtract(const Duration(days: 2)),
-      createdAt: pastDate2,
-      updatedAt: pastDate2,
-    );
-
-    // Task 3: Overridden Task (Demonstrating Force Complete)
-    final t3 = TaskItem(
-      id: 't-3',
-      meetingId: meet1.id,
-      title: 'Emergency Generator Overhaul & Fuel Line Certification',
-      description: 'Inspect facility auxiliary turbine backup.',
-      status: 'Completed',
-      assignedMemberIds: [m5.id],
-      note: 'Overridden by Secretary-General per Council Emergency Directive #104.',
-      originMeetingDate: pastDate1,
-      isOverridden: true,
-      overrideReason: 'Executive Directive #104: Municipal grid certified stable; sub-turbine replacement deferred to 2027.',
-      overrideBy: 'Dr. Evelyn Vance',
-      overrideAt: pastDate2,
-      createdAt: pastDate1,
-      updatedAt: pastDate2,
-    );
-
-    final t3_sub1 = TaskItem(
-      id: 't-3-s1',
-      meetingId: meet1.id,
-      parentTaskId: t3.id,
-      title: 'Turbine blade ultrasound inspection',
-      status: 'Eliminated',
-      assignedMemberIds: [m5.id],
-      note: 'Vendor contract terminated by mutual agreement.',
-      originMeetingDate: pastDate1,
-      createdAt: pastDate1,
-      updatedAt: pastDate2,
-    );
-
-    // Task 4: New Task added in today's meeting
-    final t4 = TaskItem(
-      id: 't-4',
-      meetingId: meet3.id,
-      title: 'Implement Barcode Tracking for Physical Case Files',
-      description: 'Replace manual paper sign-out register with laser barcode tracking.',
-      status: 'In Progress',
-      assignedMemberIds: [m1.id, m2.id],
-      note: 'Pilot scanner units deployed to Archives Room 3.',
-      originMeetingDate: today,
-      createdAt: today,
-      updatedAt: today,
-    );
-
-    final t4_sub1 = TaskItem(
-      id: 't-4-s1',
-      meetingId: meet3.id,
-      parentTaskId: t4.id,
-      title: 'Test Honeywell handheld scanner USB integration',
-      status: 'Completed',
-      assignedMemberIds: [m2.id],
-      note: 'Scanners communicate via HID keyboard emulation cleanly.',
-      originMeetingDate: today,
-      createdAt: today,
-      updatedAt: today,
-    );
-
-    final t4_sub2 = TaskItem(
-      id: 't-4-s2',
-      meetingId: meet3.id,
-      parentTaskId: t4.id,
-      title: 'Generate Code-128 label batch for archive dockets',
-      status: 'In Progress',
-      assignedMemberIds: [m1.id],
-      note: 'Printed first test run of 500 vinyl adhesive labels.',
-      originMeetingDate: today,
-      createdAt: today,
-      updatedAt: today,
-    );
-
-    // Task 5: Fully Completed Task
-    final t5 = TaskItem(
-      id: 't-5',
-      meetingId: meet2.id,
-      title: 'Secretariat SSL & DNS Shield Configuration',
-      description: 'Configure Cloudflare proxy with Full SSL and strict TLS.',
-      status: 'Completed',
-      assignedMemberIds: [m2.id],
-      note: 'Cloudflare edge certificates active; A records routed.',
-      originMeetingDate: pastDate2,
-      createdAt: pastDate2,
-      updatedAt: pastDate2,
-    );
-
-    // Task 6: Eliminated Task
-    final t6 = TaskItem(
-      id: 't-6',
-      meetingId: meet1.id,
-      title: 'Procure Legacy Dot-Matrix Register Printers',
-      description: 'Evaluate antique impact printing for multi-carbon forms.',
-      status: 'Eliminated',
-      assignedMemberIds: [m5.id],
-      note: 'Discontinued due to lack of ribbon suppliers. Digital PDF adopted.',
-      originMeetingDate: pastDate1,
-      createdAt: pastDate1,
-      updatedAt: pastDate1,
-    );
-
-    _tasks.addAll([t1, t1_sub1, t1_sub2, t2, t2_sub1, t3, t3_sub1, t4, t4_sub1, t4_sub2, t5, t6]);
-
-    // 4. Activity Logs for "Work Done in this Meeting"
-    _activityLogs.addAll([
-      ActivityLog(
-        id: 'act-1',
-        taskId: t4_sub1.id,
-        meetingId: meet3.id,
-        taskTitle: 'Test Honeywell handheld scanner USB integration',
-        oldState: 'Pending',
-        newState: 'Completed',
-        userId: m2.id,
-        userName: m2.name,
-        timestamp: today.add(const Duration(hours: 1)),
-        note: 'Scanners communicate via HID keyboard emulation cleanly.',
-        createdAt: today,
-        updatedAt: today,
-      ),
-      ActivityLog(
-        id: 'act-2',
-        taskId: t4.id,
-        meetingId: meet3.id,
-        taskTitle: 'Implement Barcode Tracking for Physical Case Files',
-        oldState: 'Pending',
-        newState: 'In Progress',
-        userId: m1.id,
-        userName: m1.name,
-        timestamp: today.add(const Duration(hours: 1, minutes: 15)),
-        note: 'Pilot scanner units deployed to Archives Room 3.',
-        createdAt: today,
-        updatedAt: today,
-      ),
-      ActivityLog(
-        id: 'act-3',
-        taskId: t3.id,
-        meetingId: meet2.id,
-        taskTitle: 'Emergency Generator Overhaul & Fuel Line Certification',
-        oldState: 'In Progress',
-        newState: 'Completed',
-        userId: m1.id,
-        userName: m1.name,
-        timestamp: pastDate2,
-        note: 'Executive Directive #104: Municipal grid certified stable; sub-turbine replacement deferred to 2027.',
-        isOverride: true,
-        overrideReason: 'Executive Directive #104: Municipal grid certified stable; sub-turbine replacement deferred to 2027.',
-        createdAt: pastDate2,
-        updatedAt: pastDate2,
-      ),
-    ]);
+    _meetings.clear();
+    _tasks.clear();
+    _activityLogs.clear();
+    _activeMeeting = null;
   }
 }

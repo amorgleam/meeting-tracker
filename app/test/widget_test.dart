@@ -23,11 +23,11 @@ void main() {
     await tester.pumpWidget(const MeetingTrackerApp(initialAuthenticatedForTest: true));
     await tester.pumpAndSettle();
 
-    // Verify Institutional Branding & Navigation
+    // Verify Institutional Branding, Navigation & Fresh Start (no active demo meeting)
     expect(find.text('MEETING TRACKER'), findsOneWidget);
     expect(find.text('Office of the Secretariat'), findsOneWidget);
-    expect(find.text('ACTIVE SESSION'), findsWidgets);
-    expect(find.text('ADD MAIN TASK'), findsOneWidget);
+    expect(find.text('CONVENE FORMAL INSTITUTIONAL SESSION'), findsOneWidget);
+    expect(find.text('CONVENE MEETING & OPEN DOCKET'), findsOneWidget);
   });
 
   testWidgets('Meeting Tracker App renders mobile layout on narrow screens', (WidgetTester tester) async {

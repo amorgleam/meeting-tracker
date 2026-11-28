@@ -989,6 +989,57 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
                     const SizedBox(height: 28),
                     const Divider(),
+                    const SizedBox(height: 20),
+
+                    // DOCKET FRESH START RESET (ADMIN ONLY)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: InstitutionalTheme.bgEliminated,
+                        border: Border.all(color: InstitutionalTheme.statusEliminated.withOpacity(0.4)),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.cleaning_services_outlined, color: InstitutionalTheme.statusEliminated, size: 22),
+                          const SizedBox(width: 14),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'FRESH START — CLEAR MEETINGS & TASKS (KEEP MEMBERS)',
+                                  style: TextStyle(
+                                    fontFamily: 'serif',
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: InstitutionalTheme.statusEliminated,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Removes all past meetings, tasks, subtasks, and docket activity logs from this device and the cloud server while keeping all enrolled Members and login accounts.',
+                                  style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: InstitutionalTheme.statusEliminated,
+                              side: const BorderSide(color: InstitutionalTheme.statusEliminated),
+                            ),
+                            onPressed: () => _confirmResetDocket(context, appState),
+                            icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                            label: const Text('CLEAR DOCKET'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+                    const Divider(),
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1058,5 +1109,41 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         );
       }
     }
+  }
+
+  void _confirmResetDocket(BuildContext context, AppState appState) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: const Text(
+          'CLEAR ALL MEETINGS & TASKS?',
+          style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.statusEliminated, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          'This will clear all past meetings, tasks, subtasks, and docket history locally and on the cloud server so you can start fresh.\n\nAll enrolled Members and user accounts will be kept untouched.',
+          style: TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final err = await appState.resetDocketKeepMembers();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? 'Past meetings and tasks cleared. Ready for a fresh start (members preserved).'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.primaryNavy,
+                  ),
+                );
+              }
+            },
+            child: const Text('CLEAR & START FRESH'),
+          ),
+        ],
+      ),
+    );
   }
 }

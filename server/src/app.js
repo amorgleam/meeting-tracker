@@ -18,6 +18,7 @@ const tasksRoutes = require('./routes/tasks');
 const membersRoutes = require('./routes/members');
 const devicesRoutes = require('./routes/devices');
 const accountActivitiesRoutes = require('./routes/accountActivities');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 
@@ -96,6 +97,7 @@ app.use('/api/v1/tasks', tasksRoutes);
 app.use('/api/v1/members', membersRoutes);
 app.use('/api/v1/devices', devicesRoutes);
 app.use('/api/v1/account-activities', accountActivitiesRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Gateway Metadata Route
 app.get('/api', (req, res) => {

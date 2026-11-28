@@ -29,23 +29,3 @@ VALUES
 ('mem-004', 'Clara Oswald', 'clara@institution.gov', 'Head of Operations', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, FALSE, 'SERVER_INIT'),
 ('mem-005', 'Gideon Cross', 'gideon@institution.gov', 'Lead Systems Architect', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, FALSE, 'SERVER_INIT')
 ON CONFLICT (id) DO NOTHING;
-
--- 4. Seed Past Meeting (Convened 7 days prior)
-INSERT INTO meetings (id, meeting_date, title, attendee_member_ids, status, notes, created_at, updated_at, version, is_deleted, device_id)
-VALUES
-('meet-past-001', CURRENT_TIMESTAMP - INTERVAL '7 days', 'Regular Directorate Council - Session XXIV', '["mem-001","mem-002","mem-003","mem-004"]'::jsonb, 'Adjourned', 'Quorum established. Annual capital expenditure docket reviewed.', CURRENT_TIMESTAMP - INTERVAL '7 days', CURRENT_TIMESTAMP - INTERVAL '7 days', 1, FALSE, 'SERVER_INIT')
-ON CONFLICT (id) DO NOTHING;
-
--- 5. Seed Tasks Originating in Past Meeting (For Carry-Forward Demonstration)
-INSERT INTO tasks (id, meeting_id, parent_task_id, title, description, status, assigned_member_ids, note, origin_meeting_date, is_overridden, order_index, created_at, updated_at, version, is_deleted, device_id)
-VALUES
--- Carried forward Pending Main Task
-('task-cf-001', 'meet-past-001', NULL, 'Implementing a barcode scanning and inventory tracking system', 'Complete overhaul of central equipment storage ledger', 'Pending', '["mem-004","mem-005"]'::jsonb, 'Awaiting vendor RFP responses', CURRENT_TIMESTAMP - INTERVAL '7 days', FALSE, 1, CURRENT_TIMESTAMP - INTERVAL '7 days', CURRENT_TIMESTAMP - INTERVAL '7 days', 1, FALSE, 'SERVER_INIT'),
--- Subtask 1 (Completed)
-('task-cf-001-sub1', 'meet-past-001', 'task-cf-001', 'Draft technical specifications for handheld scanners', 'Hardware compatibility analysis', 'Completed', '["mem-005"]'::jsonb, 'Signed off by IT architecture', CURRENT_TIMESTAMP - INTERVAL '7 days', FALSE, 1, CURRENT_TIMESTAMP - INTERVAL '7 days', CURRENT_TIMESTAMP - INTERVAL '7 days', 1, FALSE, 'SERVER_INIT'),
--- Subtask 2 (Pending - blocks completion in Mode A Strict)
-('task-cf-001-sub2', 'meet-past-001', 'task-cf-001', 'Deploy warehouse Wi-Fi mesh relays', 'Coverage verification in storage wing B', 'Pending', '["mem-005"]'::jsonb, 'Contractors scheduled for Tuesday installation', CURRENT_TIMESTAMP - INTERVAL '7 days', FALSE, 2, CURRENT_TIMESTAMP - INTERVAL '7 days', CURRENT_TIMESTAMP - INTERVAL '7 days', 1, FALSE, 'SERVER_INIT'),
-
--- Carried forward In Progress Main Task
-('task-cf-002', 'meet-past-001', NULL, 'FY2027 Capital Budget Reconciliation', 'Reconcile Q3 discrepancies across audit ledgers', 'In Progress', '["mem-003"]'::jsonb, 'External auditor preliminary review underway', CURRENT_TIMESTAMP - INTERVAL '7 days', FALSE, 2, CURRENT_TIMESTAMP - INTERVAL '7 days', CURRENT_TIMESTAMP - INTERVAL '6 days', 2, FALSE, 'SERVER_INIT')
-ON CONFLICT (id) DO NOTHING;

@@ -166,6 +166,11 @@ void main() {
       expect(appState.selectedNavIndex, 0);
       appState.setNavIndex(10);
       expect(appState.selectedNavIndex, 0);
+
+      // Fresh start begins with zero past meetings/tasks while keeping enrolled members
+      expect(appState.meetings, isEmpty);
+      expect(appState.tasks, isEmpty);
+      expect(appState.members.any((m) => m.email == 'bob@institution.gov'), isTrue);
     });
   });
 }

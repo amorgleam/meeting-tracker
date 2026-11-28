@@ -98,6 +98,21 @@ class LocalDatabase {
     _backend.setMetadata('last_sync_token', token);
   }
 
+  String? getMetadata(String key) {
+    if (!_isReady) return null;
+    return _backend.getMetadata(key);
+  }
+
+  void setMetadata(String key, String value) {
+    if (!_isReady) return;
+    _backend.setMetadata(key, value);
+  }
+
+  void clearDocketKeepMembers() {
+    if (!_isReady) return;
+    _backend.clearDocketKeepMembers();
+  }
+
   String getOrCreateDeviceId() {
     if (!_isReady) return 'local-device';
     final existing = _backend.getMetadata('unique_device_id');

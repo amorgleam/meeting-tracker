@@ -147,9 +147,23 @@ class LocalDbBackendWeb implements LocalDbBackend {
 
   @override
   List<ActivityLog> getActivityLogs() {
-    final list = _activityLogs.values.toList();
+    final list = _activityLogs.values.where((l) => !l.isDeleted).toList();
     list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return list;
+  }
+
+  @override
+  void clearDocketKeepMembers() {
+    _meetings.clear();
+    _tasks.clear();
+    _activityLogs.clear();
+    _outbox.removeWhere((item) => ['meeting', 'task', 'activity_log'].contains(item['entity_type']));
+    _metadata.remove('last_sync_token');
+    _persist(_kMeetings, []);
+    _persist(_kTasks, []);
+    _persist(_kLogs, []);
+    _persist(_kOutbox, _outbox);
+    _persist(_kMeta, _metadata);
   }
 
   void _enqueueOutbox(String entityType, String entityId, String op, Map<String, dynamic> payload) {

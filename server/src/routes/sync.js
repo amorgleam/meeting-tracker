@@ -99,7 +99,7 @@ router.get('/pull', async (req, res) => {
       tasks = Array.from(db.memoryStore.tasks.values())
         .filter(t => new Date(t.updated_at) > since && (!excludeDeviceId || t.device_id !== excludeDeviceId));
       activityLogs = Array.from(db.memoryStore.activity_logs.values())
-        .filter(a => new Date(a.timestamp) > since && (!excludeDeviceId || a.device_id !== excludeDeviceId));
+        .filter(a => (new Date(a.updated_at || a.timestamp) > since || new Date(a.timestamp) > since) && (!excludeDeviceId || a.device_id !== excludeDeviceId));
     } else {
       const memRes = await db.query(
         'SELECT * FROM members WHERE updated_at > $1 AND ($2::text IS NULL OR device_id != $2);',
@@ -120,7 +120,7 @@ router.get('/pull', async (req, res) => {
       tasks = taskRes.rows;
 
       const actRes = await db.query(
-        'SELECT * FROM activity_logs WHERE timestamp > $1 AND ($2::text IS NULL OR device_id != $2);',
+        'SELECT * FROM activity_logs WHERE (updated_at > $1 OR timestamp > $1) AND ($2::text IS NULL OR device_id != $2);',
         [since.toISOString(), excludeDeviceId || null]
       );
       activityLogs = actRes.rows;

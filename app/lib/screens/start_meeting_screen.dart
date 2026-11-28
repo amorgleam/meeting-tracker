@@ -111,28 +111,30 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                       child: const Icon(Icons.event_note, color: InstitutionalTheme.goldAccent, size: 24),
                     ),
                     const SizedBox(width: 14),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'CONVENE FORMAL INSTITUTIONAL SESSION',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: InstitutionalTheme.creamBackground,
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'CONVENE FORMAL INSTITUTIONAL SESSION',
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: InstitutionalTheme.creamBackground,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Official Record of Meeting Proceedings and Docket Management',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: InstitutionalTheme.goldLight,
+                          SizedBox(height: 2),
+                          Text(
+                            'Official Record of Meeting Proceedings and Docket Management',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: InstitutionalTheme.goldLight,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -250,8 +252,11 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                     const SizedBox(height: 24),
 
                     // STEP 3: Optional Attendees
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         const Text(
                           'STEP 3: ATTENDING MEMBERS (OPTIONAL)',
@@ -264,6 +269,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                           ),
                         ),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             TextButton(
                               onPressed: () {

@@ -618,4 +618,19 @@ class SyncService {
           .timeout(const Duration(seconds: 15));
     } catch (_) {}
   }
+
+  Future<String?> resetServerDocketKeepMembers() async {
+    if (_authToken == null) return 'Saved locally (offline session). Connect & sign in online as Admin to reset cloud docket.';
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/admin/reset-docket');
+      final response = await http
+          .post(url, headers: _deviceHeaders(includeContentType: true))
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message']?.toString() ?? 'Failed to clear cloud docket.';
+    } catch (e) {
+      return 'Cleared locally (offline: $e).';
+    }
+  }
 }

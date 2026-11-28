@@ -255,4 +255,23 @@ test('Admin can provision Member account, change passwords, and view Account Act
   const actData = await actRes.json();
   assert.ok(actData.activities.some(a => a.action_type === 'MEMBER_ENROLLED'));
   assert.ok(actData.activities.some(a => a.action_type === 'PASSWORD_CHANGED'));
+
+  // 7. Member CANNOT reset docket, Admin CAN reset docket while keeping members
+  const deniedReset = await fetch(`${baseUrl}/api/v1/admin/reset-docket`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${memberToken}` }
+  });
+  assert.equal(deniedReset.status, 403);
+
+  const adminReset = await fetch(`${baseUrl}/api/v1/admin/reset-docket`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${adminToken}` }
+  });
+  assert.equal(adminReset.status, 200);
+  const activeMembers = Array.from(memoryStore.members.values()).filter(m => !m.is_deleted);
+  const activeTasks = Array.from(memoryStore.tasks.values()).filter(t => !t.is_deleted);
+  const activeMeetings = Array.from(memoryStore.meetings.values()).filter(m => !m.is_deleted);
+  assert.ok(activeMembers.length >= 1, 'Members must remain preserved after docket reset');
+  assert.equal(activeTasks.length, 0, 'Tasks must be cleared after docket reset');
+  assert.equal(activeMeetings.length, 0, 'Meetings must be cleared after docket reset');
 });

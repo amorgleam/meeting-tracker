@@ -18,6 +18,8 @@ abstract class LocalDbBackend {
   void insertActivityLog(ActivityLog log, {bool enqueueOutbox = true});
   List<ActivityLog> getActivityLogs();
 
+  void clearDocketKeepMembers();
+
   List<Map<String, dynamic>> getPendingOutbox();
   void removeOutboxItem(String id);
   void incrementOutboxAttempts(String id, String error);
