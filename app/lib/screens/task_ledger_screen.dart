@@ -73,40 +73,39 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
       color: InstitutionalTheme.creamBackground,
       child: Column(
         children: [
-          // Header / Filter Ribbon
+          // Header / Filter Ribbon (Responsive for Mobile & Desktop)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: const BoxDecoration(
               color: InstitutionalTheme.creamSurface,
               border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: InstitutionalTheme.primaryNavy,
-                        ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 740;
+                final titleBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title.toUpperCase(),
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: InstitutionalTheme.primaryNavy,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Total Record Count: ${filteredTasks.length} Institutional Tasks',
-                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                // Search Input
-                SizedBox(
-                  width: 200,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Total Record Count: ${filteredTasks.length} Institutional Tasks',
+                      style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                    ),
+                  ],
+                );
+
+                final searchField = SizedBox(
+                  width: isCompact ? double.infinity : 200,
                   height: 38,
                   child: TextField(
                     onChanged: (val) => setState(() => _searchQuery = val.trim()),
@@ -117,11 +116,11 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                     ),
                     style: const TextStyle(fontSize: 12),
                   ),
-                ),
-                const SizedBox(width: 10),
-                // Member Filter Dropdown
-                DropdownButton<String?>(
+                );
+
+                final memberDropdown = DropdownButton<String?>(
                   value: _selectedMemberFilter,
+                  isExpanded: isCompact,
                   hint: const Text('All Assignees', style: TextStyle(fontSize: 12)),
                   underline: const SizedBox(),
                   onChanged: (val) => setState(() => _selectedMemberFilter = val),
@@ -132,13 +131,12 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                     ),
                     ...appState.members.map((m) => DropdownMenuItem<String?>(
                           value: m.id,
-                          child: Text(m.name, style: const TextStyle(fontSize: 12)),
+                          child: Text(m.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
                         )),
                   ],
-                ),
-                const SizedBox(width: 12),
-                // MANDATED: ALL TASK LEDGER EXPORTABLE
-                ElevatedButton.icon(
+                );
+
+                final exportBtn = ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: InstitutionalTheme.primaryNavy,
                     foregroundColor: Colors.white,
@@ -147,30 +145,103 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                   onPressed: () => _showExportLedgerDialog(context, filteredTasks, appState.members),
                   icon: const Icon(Icons.download, size: 16, color: InstitutionalTheme.goldAccent),
                   label: const Text('EXPORT LEDGER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                ),
-              ],
+                );
+
+                final statusTabs = SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final tab in [
+                        (2, 'ALL', 'All (${appState.getMainTasks().length})'),
+                        (3, 'PENDING', 'Pending (${appState.pendingTasks.length})'),
+                        (4, 'IN_PROGRESS', 'In Progress (${appState.inProgressTasks.length})'),
+                        (5, 'COMPLETED', 'Completed (${appState.completedTasks.length})'),
+                        (6, 'ELIMINATED', 'Eliminated (${appState.eliminatedTasks.length})'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(tab.$3),
+                            selected: widget.filter == tab.$2,
+                            selectedColor: InstitutionalTheme.primaryNavy,
+                            labelStyle: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: widget.filter == tab.$2 ? Colors.white : InstitutionalTheme.textDark,
+                            ),
+                            onSelected: (_) => appState.setNavIndex(tab.$1),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+
+                if (isCompact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      titleBlock,
+                      const SizedBox(height: 10),
+                      statusTabs,
+                      const SizedBox(height: 10),
+                      searchField,
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: memberDropdown),
+                          const SizedBox(width: 10),
+                          exportBtn,
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: titleBlock),
+                        searchField,
+                        const SizedBox(width: 10),
+                        memberDropdown,
+                        const SizedBox(width: 12),
+                        exportBtn,
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    statusTabs,
+                  ],
+                );
+              },
             ),
           ),
 
           // INSTITUTIONAL GOVERNANCE BANNER: Task modification restriction
           if (appState.activeMeeting == null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               decoration: const BoxDecoration(
                 color: Color(0xFFFEF9C3),
                 border: Border(bottom: BorderSide(color: Color(0xFFEAB308), width: 1)),
               ),
-              child: Row(
-                children: [
-                  const Icon(Icons.lock_clock_outlined, size: 16, color: Color(0xFF854D0E)),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'VIEW-ONLY ARCHIVE: Tasks can only be added, updated, or have status changed while a meeting session is active.',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF854D0E)),
-                    ),
-                  ),
-                  TextButton.icon(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 600;
+                  const msgRow = Row(
+                    children: [
+                      Icon(Icons.lock_clock_outlined, size: 16, color: Color(0xFF854D0E)),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'VIEW-ONLY ARCHIVE: Tasks can only be added, updated, or have status changed while a meeting session is active.',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF854D0E)),
+                        ),
+                      ),
+                    ],
+                  );
+                  final conveneBtn = TextButton.icon(
                     style: TextButton.styleFrom(
                       foregroundColor: InstitutionalTheme.primaryNavy,
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -178,13 +249,28 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                     onPressed: () => appState.setNavIndex(0),
                     icon: const Icon(Icons.meeting_room, size: 14),
                     label: const Text('CONVENE MEETING SESSION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  ),
-                ],
+                  );
+                  if (isNarrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        msgRow,
+                        Align(alignment: Alignment.centerRight, child: conveneBtn),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      const Expanded(child: msgRow),
+                      conveneBtn,
+                    ],
+                  );
+                },
               ),
             )
           else
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
               decoration: const BoxDecoration(
                 color: Color(0xFFDCFCE7),
                 border: Border(bottom: BorderSide(color: Color(0xFF22C55E), width: 1)),
@@ -210,7 +296,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                     child: Text('No docket records found matching criteria.', style: TextStyle(color: Colors.grey)),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     itemCount: filteredTasks.length,
                     itemBuilder: (context, index) {
                       final task = filteredTasks[index];
@@ -229,26 +315,26 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                         child: ExpansionTile(
                           shape: const RoundedRectangleBorder(side: BorderSide.none),
                           collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           leading: StatusChip(
                             status: task.status,
                             isOverridden: task.isOverridden,
                             onTap: () => _showStatusChangeMenu(context, appState, task),
                           ),
-                          title: Row(
+                          title: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  task.title,
-                                  style: const TextStyle(
-                                    fontFamily: 'serif',
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: InstitutionalTheme.primaryNavy,
-                                  ),
+                              Text(
+                                task.title,
+                                style: const TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: InstitutionalTheme.primaryNavy,
                                 ),
                               ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
@@ -268,7 +354,10 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (assignedMembers.isNotEmpty)
                                       Text(
@@ -277,19 +366,12 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                       )
                                     else
                                       const Text('Unassigned', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic)),
-                                    const Spacer(),
                                     Text(
                                       'Subtasks: $completedSubs / ${subtasks.length} Done',
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                     ),
-                                    const SizedBox(width: 14),
-                                    IconButton(
-                                      icon: Icon(
-                                        task.note.isNotEmpty ? Icons.comment : Icons.comment_outlined,
-                                        size: 18,
-                                        color: task.note.isNotEmpty ? InstitutionalTheme.goldDark : Colors.grey,
-                                      ),
-                                      onPressed: () {
+                                    InkWell(
+                                      onTap: () {
                                         showDialog(
                                           context: context,
                                           builder: (ctx) => NoteDialog(
@@ -299,6 +381,11 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                           ),
                                         );
                                       },
+                                      child: Icon(
+                                        task.note.isNotEmpty ? Icons.comment : Icons.comment_outlined,
+                                        size: 18,
+                                        color: task.note.isNotEmpty ? InstitutionalTheme.goldDark : Colors.grey,
+                                      ),
                                     ),
                                   ],
                                 ),

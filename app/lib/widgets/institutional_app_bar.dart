@@ -27,6 +27,7 @@ class InstitutionalAppBar extends StatelessWidget implements PreferredSizeWidget
 
     return AppBar(
       backgroundColor: InstitutionalTheme.primaryNavy,
+      iconTheme: const IconThemeData(color: InstitutionalTheme.creamBackground),
       elevation: 0,
       title: Row(
         children: [
@@ -94,7 +95,7 @@ class InstitutionalAppBar extends StatelessWidget implements PreferredSizeWidget
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        '$count ${count == 1 ? 'DEVICE' : 'DEVICES'}',
+                        isWide ? '$count ${count == 1 ? 'DEVICE' : 'DEVICES'}' : '$count',
                         style: const TextStyle(
                           color: InstitutionalTheme.creamBackground,
                           fontSize: 11,

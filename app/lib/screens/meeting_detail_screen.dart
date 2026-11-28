@@ -142,6 +142,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
             color: Colors.white,
             child: TabBar(
               controller: _tabController,
+              isScrollable: MediaQuery.of(context).size.width < 720,
               labelColor: InstitutionalTheme.primaryNavy,
               unselectedLabelColor: InstitutionalTheme.textMuted,
               indicatorColor: InstitutionalTheme.goldAccent,

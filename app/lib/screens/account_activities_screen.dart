@@ -66,117 +66,142 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
         children: [
           // Header Banner
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: const BoxDecoration(
               color: InstitutionalTheme.creamSurface,
               border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
             ),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ADMIN ACCOUNT ACTIVITIES & SECURITY AUDIT',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: InstitutionalTheme.primaryNavy,
-                        ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 600;
+                const info = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ADMIN ACCOUNT ACTIVITIES & SECURITY AUDIT',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: InstitutionalTheme.primaryNavy,
                       ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Comprehensive log of sign-ins, member account provisioning, password updates, and docket actions',
-                        style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                OutlinedButton.icon(
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Comprehensive log of sign-ins, member account provisioning, password updates, and docket actions',
+                      style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                    ),
+                  ],
+                );
+                final refreshBtn = OutlinedButton.icon(
                   onPressed: () => appState.refreshAdminAccountsAndActivities(),
                   icon: const Icon(Icons.refresh, size: 16),
                   label: const Text('REFRESH AUDIT LOG'),
-                ),
-              ],
-            ),
-          ),
-
-          // KPI Strip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            color: Colors.white,
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 10,
-              children: [
-                _metricTile('TOTAL ACCOUNT EVENTS', activities.length.toString(), InstitutionalTheme.primaryNavy),
-                _metricTile('SUCCESSFUL SIGN-INS', loginSuccessCount.toString(), InstitutionalTheme.statusCompleted),
-                _metricTile('PASSWORD CHANGES', pwChangesCount.toString(), InstitutionalTheme.goldDark),
-                _metricTile('PROVISIONED ACCOUNTS', accounts.length.toString(), InstitutionalTheme.statusPending),
-                _metricTile('DOCKET STATE CHANGES', docketLogs.length.toString(), InstitutionalTheme.textDark),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-
-          // Filter Controls
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            color: InstitutionalTheme.creamSurface,
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final cat in [
-                  ('ALL', 'All Account Events'),
-                  ('AUTH', 'Sign-Ins & Logouts'),
-                  ('ACCOUNTS', 'Enrollments & Passwords'),
-                  ('DOCKET', 'Member Task Actions'),
-                ])
-                  ChoiceChip(
-                    label: Text(cat.$2),
-                    selected: _selectedCategory == cat.$1,
-                    selectedColor: InstitutionalTheme.primaryNavy,
-                    labelStyle: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: _selectedCategory == cat.$1 ? Colors.white : InstitutionalTheme.textDark,
-                    ),
-                    onSelected: (_) => setState(() => _selectedCategory = cat.$1),
-                  ),
-                if (_selectedCategory != 'DOCKET') ...[
-                  const SizedBox(width: 12),
-                  DropdownButton<String>(
-                    value: _selectedEmailFilter,
-                    underline: const SizedBox(),
-                    style: const TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
-                    items: [
-                      const DropdownMenuItem(value: 'ALL', child: Text('Filter Account: All Users')),
-                      ...accounts.map(
-                        (a) => DropdownMenuItem(
-                          value: a.email,
-                          child: Text('${a.name} (${a.email})'),
-                        ),
-                      ),
+                );
+                if (isCompact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      info,
+                      const SizedBox(height: 10),
+                      refreshBtn,
                     ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedEmailFilter = val);
-                    },
-                  ),
-                ],
-              ],
+                  );
+                }
+                return Row(
+                  children: [
+                    const Expanded(child: info),
+                    const SizedBox(width: 12),
+                    refreshBtn,
+                  ],
+                );
+              },
             ),
           ),
 
-          // Activity Register Table
+          // Scrollable KPIs, Filter Controls, & Audit Register
           Expanded(
-            child: _selectedCategory == 'DOCKET'
-                ? _buildDocketLogsList(docketLogs, dateFmt)
-                : _buildAccountActivitiesList(filteredActivities, dateFmt),
+            child: ListView(
+              children: [
+                // KPI Strip
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  color: Colors.white,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      _metricTile('TOTAL ACCOUNT EVENTS', activities.length.toString(), InstitutionalTheme.primaryNavy),
+                      _metricTile('SUCCESSFUL SIGN-INS', loginSuccessCount.toString(), InstitutionalTheme.statusCompleted),
+                      _metricTile('PASSWORD CHANGES', pwChangesCount.toString(), InstitutionalTheme.goldDark),
+                      _metricTile('PROVISIONED ACCOUNTS', accounts.length.toString(), InstitutionalTheme.statusPending),
+                      _metricTile('DOCKET STATE CHANGES', docketLogs.length.toString(), InstitutionalTheme.textDark),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+
+                // Filter Controls
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  color: InstitutionalTheme.creamSurface,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final cat in [
+                        ('ALL', 'All Account Events'),
+                        ('AUTH', 'Sign-Ins & Logouts'),
+                        ('ACCOUNTS', 'Enrollments & Passwords'),
+                        ('DOCKET', 'Member Task Actions'),
+                      ])
+                        ChoiceChip(
+                          label: Text(cat.$2),
+                          selected: _selectedCategory == cat.$1,
+                          selectedColor: InstitutionalTheme.primaryNavy,
+                          labelStyle: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: _selectedCategory == cat.$1 ? Colors.white : InstitutionalTheme.textDark,
+                          ),
+                          onSelected: (_) => setState(() => _selectedCategory = cat.$1),
+                        ),
+                      if (_selectedCategory != 'DOCKET')
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          child: DropdownButton<String>(
+                            value: _selectedEmailFilter,
+                            isExpanded: true,
+                            underline: const SizedBox(),
+                            style: const TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
+                            items: [
+                              const DropdownMenuItem(value: 'ALL', child: Text('Filter Account: All Users', overflow: TextOverflow.ellipsis)),
+                              ...accounts.map(
+                                (a) => DropdownMenuItem(
+                                  value: a.email,
+                                  child: Text('${a.name} (${a.email})', overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) setState(() => _selectedEmailFilter = val);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                // Activity Register Table
+                _selectedCategory == 'DOCKET'
+                    ? _buildDocketLogsList(docketLogs, dateFmt)
+                    : _buildAccountActivitiesList(filteredActivities, dateFmt),
+              ],
+            ),
           ),
         ],
       ),
@@ -185,42 +210,43 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
 
   Widget _buildAccountActivitiesList(List<AccountActivity> items, DateFormat dateFmt) {
     if (items.isEmpty) {
-      return const Center(
-        child: Text(
-          'No account activity events recorded for the selected filter.',
-          style: TextStyle(color: InstitutionalTheme.textMuted),
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(
+          child: Text(
+            'No account activity events recorded for the selected filter.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: InstitutionalTheme.textMuted),
+          ),
         ),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(24),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
         final color = _actionColor(item.actionType);
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: Colors.white,
             border: Border.all(color: InstitutionalTheme.borderLedger),
             borderRadius: BorderRadius.circular(2),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 145,
-                child: Text(
-                  dateFmt.format(item.timestamp.toLocal()),
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
-                ),
-              ),
-              Container(
-                width: 140,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 600;
+              final tsWidget = Text(
+                dateFmt.format(item.timestamp.toLocal()),
+                style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
+              );
+              final badge = Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                margin: const EdgeInsets.only(right: 14),
                 decoration: BoxDecoration(
                   color: color.withOpacity(0.12),
                   border: Border.all(color: color),
@@ -231,54 +257,79 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color),
                 ),
-              ),
-              Expanded(
-                child: Column(
+              );
+              final detailsCol = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        item.actorName,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                      ),
+                      if (item.actorEmail.isNotEmpty)
+                        Text(
+                          '(${item.actorEmail})',
+                          style: const TextStyle(fontSize: 11.5, color: InstitutionalTheme.textMuted),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: InstitutionalTheme.creamSurface,
+                          border: Border.all(color: InstitutionalTheme.borderLedger),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                        child: Text(
+                          item.actorRole.toUpperCase(),
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.details.isNotEmpty ? item.details : item.targetInfo,
+                    style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textDark),
+                  ),
+                  if (item.platform.isNotEmpty || item.deviceId.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Device: ${item.deviceId} • Platform: ${item.platform}${item.ipAddress.isNotEmpty ? ' • IP: ${item.ipAddress}' : ''}',
+                      style: const TextStyle(fontSize: 10.5, color: InstitutionalTheme.textMuted),
+                    ),
+                  ],
+                ],
+              );
+
+              if (isCompact) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          item.actorName,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
-                        ),
-                        const SizedBox(width: 8),
-                        if (item.actorEmail.isNotEmpty)
-                          Text(
-                            '(${item.actorEmail})',
-                            style: const TextStyle(fontSize: 11.5, color: InstitutionalTheme.textMuted),
-                          ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: InstitutionalTheme.creamSurface,
-                            border: Border.all(color: InstitutionalTheme.borderLedger),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: Text(
-                            item.actorRole.toUpperCase(),
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
-                          ),
-                        ),
+                        badge,
+                        tsWidget,
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.details.isNotEmpty ? item.details : item.targetInfo,
-                      style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textDark),
-                    ),
-                    if (item.platform.isNotEmpty || item.deviceId.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        'Device: ${item.deviceId} • Platform: ${item.platform}${item.ipAddress.isNotEmpty ? ' • IP: ${item.ipAddress}' : ''}',
-                        style: const TextStyle(fontSize: 10.5, color: InstitutionalTheme.textMuted),
-                      ),
-                    ],
+                    const SizedBox(height: 8),
+                    detailsCol,
                   ],
-                ),
-              ),
-            ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 145, child: tsWidget),
+                  Container(width: 140, margin: const EdgeInsets.only(right: 14), child: badge),
+                  Expanded(child: detailsCol),
+                ],
+              );
+            },
           ),
         );
       },
@@ -287,54 +338,77 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
 
   Widget _buildDocketLogsList(List docketLogs, DateFormat dateFmt) {
     if (docketLogs.isEmpty) {
-      return const Center(
-        child: Text('No docket task actions recorded yet.', style: TextStyle(color: InstitutionalTheme.textMuted)),
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(
+          child: Text('No docket task actions recorded yet.', style: TextStyle(color: InstitutionalTheme.textMuted)),
+        ),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(24),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
       itemCount: docketLogs.length,
       itemBuilder: (context, index) {
         final log = docketLogs[index];
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: Colors.white,
             border: Border.all(color: InstitutionalTheme.borderLedger),
             borderRadius: BorderRadius.circular(2),
           ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 145,
-                child: Text(
-                  dateFmt.format(log.timestamp.toLocal()),
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
-                ),
-              ),
-              Expanded(
-                child: Column(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 560;
+              final tsText = Text(
+                dateFmt.format(log.timestamp.toLocal()),
+                style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
+              );
+              final details = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${log.userName}  •  ${log.taskTitle}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: InstitutionalTheme.primaryNavy),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${log.oldState} → ${log.newState}${log.note.isNotEmpty ? '  (${log.note})' : ''}',
+                    style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textDark),
+                  ),
+                ],
+              );
+              if (isCompact) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${log.userName}  •  ${log.taskTitle}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: InstitutionalTheme.primaryNavy),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        tsText,
+                        Text(log.deviceId, style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: InstitutionalTheme.textMuted)),
+                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${log.oldState} → ${log.newState}${log.note.isNotEmpty ? '  (${log.note})' : ''}',
-                      style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textDark),
-                    ),
+                    const SizedBox(height: 6),
+                    details,
                   ],
-                ),
-              ),
-              Text(
-                log.deviceId,
-                style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
-              ),
-            ],
+                );
+              }
+              return Row(
+                children: [
+                  SizedBox(width: 145, child: tsText),
+                  Expanded(child: details),
+                  Text(
+                    log.deviceId,
+                    style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: InstitutionalTheme.textMuted),
+                  ),
+                ],
+              );
+            },
           ),
         );
       },

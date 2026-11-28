@@ -41,8 +41,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final longPendingCutoff = now.subtract(const Duration(days: 14));
     final longPendingTasks = appState.pendingTasks.where((t) => t.createdAt.isBefore(longPendingCutoff)).toList();
 
+    final isMobile = MediaQuery.of(context).size.width < 640;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isMobile ? 14 : 24),
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 960),
@@ -51,38 +53,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
             children: [
               // Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 18),
                 decoration: const BoxDecoration(
                   color: InstitutionalTheme.primaryNavy,
                   borderRadius: BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.assessment, color: InstitutionalTheme.goldAccent, size: 26),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'EXECUTIVE STATISTICAL & PROGRESS AUDIT REPORT',
-                            style: TextStyle(
-                              fontFamily: 'serif',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: InstitutionalTheme.creamBackground,
-                            ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isCompact = constraints.maxWidth < 560;
+                    const titleRow = Row(
+                      children: [
+                        Icon(Icons.assessment, color: InstitutionalTheme.goldAccent, size: 24),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'EXECUTIVE STATISTICAL & PROGRESS AUDIT REPORT',
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.8,
+                                  color: InstitutionalTheme.creamBackground,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Institutional Performance Metrics, Member Workload and Docket Velocity',
+                                style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Institutional Performance Metrics, Member Workload and Docket Velocity',
-                            style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton.icon(
+                        ),
+                      ],
+                    );
+
+                    final exportButton = ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: InstitutionalTheme.goldAccent,
                         foregroundColor: InstitutionalTheme.primaryNavy,
@@ -97,13 +105,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                       icon: const Icon(Icons.print, size: 16),
                       label: const Text('EXPORT REPORT', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                    );
+
+                    if (isCompact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          titleRow,
+                          const SizedBox(height: 12),
+                          exportButton,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        const Expanded(child: titleRow),
+                        const SizedBox(width: 12),
+                        exportButton,
+                      ],
+                    );
+                  },
                 ),
               ),
 
               Container(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(isMobile ? 16 : 24),
                 decoration: BoxDecoration(
                   color: InstitutionalTheme.creamCard,
                   border: Border.all(color: InstitutionalTheme.borderLedger),
@@ -112,62 +139,80 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // PERIOD SELECTOR
-                    Row(
+                    // PERIOD SELECTOR (Wraps cleanly on mobile)
+                    const Text(
+                      'AUDIT TIMEFRAME:',
+                      style: TextStyle(fontFamily: 'serif', fontSize: 13, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        const Text(
-                          'AUDIT TIMEFRAME:',
-                          style: TextStyle(fontFamily: 'serif', fontSize: 13, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
-                        ),
-                        const SizedBox(width: 14),
-                        ...[
-                          {'months': 1, 'label': '1 Month (Monthly)'},
-                          {'months': 2, 'label': '2 Months'},
-                          {'months': 3, 'label': '3 Months (Quarterly)'},
-                          {'months': 6, 'label': '6 Months (Biannual)'},
-                          {'months': 12, 'label': '12 Months (Annual)'},
-                        ].map((p) {
-                          final isSelected = _selectedMonths == p['months'];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(p['label'] as String),
-                              selected: isSelected,
-                              selectedColor: InstitutionalTheme.primaryNavy,
-                              labelStyle: TextStyle(
-                                color: isSelected ? Colors.white : InstitutionalTheme.textDark,
-                                fontSize: 11.5,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              ),
-                              onSelected: (val) {
-                                if (val) setState(() => _selectedMonths = p['months'] as int);
-                              },
-                            ),
+                        {'months': 1, 'label': '1 Month (Monthly)'},
+                        {'months': 2, 'label': '2 Months'},
+                        {'months': 3, 'label': '3 Months (Quarterly)'},
+                        {'months': 6, 'label': '6 Months (Biannual)'},
+                        {'months': 12, 'label': '12 Months (Annual)'},
+                      ].map((p) {
+                        final isSelected = _selectedMonths == p['months'];
+                        return ChoiceChip(
+                          label: Text(p['label'] as String),
+                          selected: isSelected,
+                          selectedColor: InstitutionalTheme.primaryNavy,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.white : InstitutionalTheme.textDark,
+                            fontSize: 11.5,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                          onSelected: (val) {
+                            if (val) setState(() => _selectedMonths = p['months'] as int);
+                          },
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // EXECUTIVE KPI CARDS (5 across on wide, clean 2-col grid on mobile)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final items = [
+                          ('TOTAL TASKS', '$totalCount', 'Introduced in period', InstitutionalTheme.primaryNavy),
+                          ('COMPLETION RATE', '$completionRate%', '$completedCount of $totalCount completed', InstitutionalTheme.statusCompleted),
+                          ('IN PROGRESS', '$inProgressCount', 'Active execution', InstitutionalTheme.statusInProgress),
+                          ('PENDING DOCKET', '$pendingCount', 'Awaiting action', InstitutionalTheme.statusPending),
+                          ('ELIMINATED', '$eliminatedCount', 'Cancelled / dropped', InstitutionalTheme.statusEliminated),
+                        ];
+
+                        if (constraints.maxWidth >= 700) {
+                          return Row(
+                            children: [
+                              for (int i = 0; i < items.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 12),
+                                Expanded(child: _buildKpiCard(items[i].$1, items[i].$2, items[i].$3, items[i].$4)),
+                              ],
+                            ],
                           );
-                        }),
-                      ],
+                        }
+
+                        final cardWidth = (constraints.maxWidth - 10) / 2;
+                        return Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: items
+                              .map((it) => SizedBox(
+                                    width: cardWidth,
+                                    child: _buildKpiCard(it.$1, it.$2, it.$3, it.$4),
+                                  ))
+                              .toList(),
+                        );
+                      },
                     ),
 
-                    const SizedBox(height: 24),
-
-                    // EXECUTIVE KPI CARDS
-                    Row(
-                      children: [
-                        _buildKpiCard('TOTAL TASKS', '$totalCount', 'Introduced in period', InstitutionalTheme.primaryNavy),
-                        const SizedBox(width: 12),
-                        _buildKpiCard('COMPLETION RATE', '$completionRate%', '$completedCount of $totalCount completed', InstitutionalTheme.statusCompleted),
-                        const SizedBox(width: 12),
-                        _buildKpiCard('IN PROGRESS', '$inProgressCount', 'Active execution', InstitutionalTheme.statusInProgress),
-                        const SizedBox(width: 12),
-                        _buildKpiCard('PENDING DOCKET', '$pendingCount', 'Awaiting action', InstitutionalTheme.statusPending),
-                        const SizedBox(width: 12),
-                        _buildKpiCard('ELIMINATED', '$eliminatedCount', 'Cancelled / dropped', InstitutionalTheme.statusEliminated),
-                      ],
-                    ),
-
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
                     const Divider(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // MEMBER WORKLOAD REGISTER
                     const Text(
@@ -181,63 +226,76 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         border: Border.all(color: InstitutionalTheme.borderLedger),
                         borderRadius: BorderRadius.circular(2),
                       ),
-                      child: Table(
-                        border: TableBorder.all(color: InstitutionalTheme.borderLedger, width: 1),
-                        columnWidths: const {
-                          0: FlexColumnWidth(2.5),
-                          1: FlexColumnWidth(1.2),
-                          2: FlexColumnWidth(1.2),
-                          3: FlexColumnWidth(1.2),
-                          4: FlexColumnWidth(1.2),
-                        },
-                        children: [
-                          const TableRow(
-                            decoration: BoxDecoration(color: InstitutionalTheme.creamSurface),
-                            children: [
-                              _TableHeader('MEMBER / OFFICE'),
-                              _TableHeader('TOTAL ASSIGNED'),
-                              _TableHeader('COMPLETED'),
-                              _TableHeader('IN PROGRESS'),
-                              _TableHeader('PENDING'),
-                            ],
-                          ),
-                          ...appState.members
-                              .where((m) =>
-                                  m.isActive ||
-                                  appState.tasks.any((t) => !t.isDeleted && t.assignedMemberIds.contains(m.id)))
-                              .map((member) {
-                            final memberTasks = appState.tasks.where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id)).toList();
-                            final mComp = memberTasks.where((t) => t.status == 'Completed').length;
-                            final mProg = memberTasks.where((t) => t.status == 'In Progress').length;
-                            final mPend = memberTasks.where((t) => t.status == 'Pending').length;
-                            final statusSuffix = member.isActive ? '' : ' [Past Member]';
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final minTableWidth = constraints.maxWidth < 600 ? 600.0 : constraints.maxWidth;
+                          return SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minWidth: minTableWidth, maxWidth: minTableWidth),
+                              child: Table(
+                                border: TableBorder.all(color: InstitutionalTheme.borderLedger, width: 1),
+                                columnWidths: const {
+                                  0: FlexColumnWidth(2.6),
+                                  1: FlexColumnWidth(1.2),
+                                  2: FlexColumnWidth(1.2),
+                                  3: FlexColumnWidth(1.2),
+                                  4: FlexColumnWidth(1.2),
+                                },
+                                children: [
+                                  const TableRow(
+                                    decoration: BoxDecoration(color: InstitutionalTheme.creamSurface),
+                                    children: [
+                                      _TableHeader('MEMBER / OFFICE'),
+                                      _TableHeader('TOTAL ASSIGNED'),
+                                      _TableHeader('COMPLETED'),
+                                      _TableHeader('IN PROGRESS'),
+                                      _TableHeader('PENDING'),
+                                    ],
+                                  ),
+                                  ...appState.members
+                                      .where((m) =>
+                                          m.isActive ||
+                                          appState.tasks.any((t) => !t.isDeleted && t.assignedMemberIds.contains(m.id)))
+                                      .map((member) {
+                                    final memberTasks = appState.tasks.where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id)).toList();
+                                    final mComp = memberTasks.where((t) => t.status == 'Completed').length;
+                                    final mProg = memberTasks.where((t) => t.status == 'In Progress').length;
+                                    final mPend = memberTasks.where((t) => t.status == 'Pending').length;
+                                    final statusSuffix = member.isActive ? '' : ' [Past Member]';
 
-                            return TableRow(
-                              children: [
-                                _TableCell('${member.name} (${member.designation})$statusSuffix', isBold: true),
-                                _TableCell('${memberTasks.length}', align: TextAlign.center),
-                                _TableCell('$mComp', align: TextAlign.center, color: InstitutionalTheme.statusCompleted),
-                                _TableCell('$mProg', align: TextAlign.center, color: InstitutionalTheme.statusInProgress),
-                                _TableCell('$mPend', align: TextAlign.center, color: InstitutionalTheme.statusPending),
-                              ],
-                            );
-                          }),
-                        ],
+                                    return TableRow(
+                                      children: [
+                                        _TableCell('${member.name} (${member.designation})$statusSuffix', isBold: true),
+                                        _TableCell('${memberTasks.length}', align: TextAlign.center),
+                                        _TableCell('$mComp', align: TextAlign.center, color: InstitutionalTheme.statusCompleted),
+                                        _TableCell('$mProg', align: TextAlign.center, color: InstitutionalTheme.statusInProgress),
+                                        _TableCell('$mPend', align: TextAlign.center, color: InstitutionalTheme.statusPending),
+                                      ],
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
                     const Divider(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // LONG-PENDING TASKS REGISTER (> 14 DAYS)
                     Row(
                       children: [
                         const Icon(Icons.warning_amber_rounded, size: 20, color: InstitutionalTheme.statusPending),
                         const SizedBox(width: 8),
-                        Text(
-                          'LONG-PENDING DOCKET ITEMS (> 14 DAYS UNRESOLVED) - ${longPendingTasks.length} ENTRIES',
-                          style: const TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                        Expanded(
+                          child: Text(
+                            'LONG-PENDING DOCKET ITEMS (> 14 DAYS UNRESOLVED) - ${longPendingTasks.length} ENTRIES',
+                            style: const TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                          ),
                         ),
                       ],
                     ),
@@ -262,10 +320,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             final originStr = DateFormat('yyyy-MM-dd').format(task.originMeetingDate);
 
                             return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              child: Row(
-                                children: [
-                                  Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final badge = Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFFEF2F2),
@@ -276,19 +334,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                       '$daysPending DAYS PENDING',
                                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: InstitutionalTheme.statusEliminated),
                                     ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
+                                  );
+                                  final titleBlock = Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(task.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                                      Text('Originated in session: $originStr', style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted)),
+                                    ],
+                                  );
+
+                                  if (constraints.maxWidth < 520) {
+                                    return Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(task.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
-                                        Text('Originated in session: $originStr', style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted)),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            badge,
+                                            StatusChip(status: task.status, isCompact: true),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        titleBlock,
                                       ],
-                                    ),
-                                  ),
-                                  StatusChip(status: task.status, isCompact: true),
-                                ],
+                                    );
+                                  }
+
+                                  return Row(
+                                    children: [
+                                      badge,
+                                      const SizedBox(width: 14),
+                                      Expanded(child: titleBlock),
+                                      StatusChip(status: task.status, isCompact: true),
+                                    ],
+                                  );
+                                },
                               ),
                             );
                           },
@@ -305,24 +385,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _buildKpiCard(String label, String value, String subtitle, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: InstitutionalTheme.borderLedger),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: InstitutionalTheme.textMuted)),
-            const SizedBox(height: 6),
-            Text(value, style: TextStyle(fontFamily: 'serif', fontSize: 24, fontWeight: FontWeight.w800, color: color)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: const TextStyle(fontSize: 10.5, color: InstitutionalTheme.textBody)),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: InstitutionalTheme.borderLedger),
+        borderRadius: BorderRadius.circular(2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.6, color: InstitutionalTheme.textMuted)),
+          const SizedBox(height: 6),
+          Text(value, style: TextStyle(fontFamily: 'serif', fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: const TextStyle(fontSize: 10.5, color: InstitutionalTheme.textBody)),
+        ],
       ),
     );
   }

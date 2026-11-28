@@ -22,42 +22,63 @@ class MembersScreen extends StatelessWidget {
           children: [
             // Header Ribbon
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               decoration: const BoxDecoration(
                 color: InstitutionalTheme.creamSurface,
                 border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 560;
+                  final info = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'INSTITUTIONAL MEMBERS ROSTER',
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: InstitutionalTheme.primaryNavy,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${activeMembers.length} Active Members • ${pastMembers.length} Past Members (Historical Assignees Preserved)',
+                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                      ),
+                    ],
+                  );
+                  final btn = appState.isAdmin
+                      ? ElevatedButton.icon(
+                          onPressed: () => _showMemberDialog(context, appState),
+                          icon: const Icon(Icons.person_add, size: 16),
+                          label: const Text('ENROLL MEMBER'),
+                        )
+                      : null;
+                  if (isCompact) {
+                    return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'INSTITUTIONAL MEMBERS ROSTER',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: InstitutionalTheme.primaryNavy,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${activeMembers.length} Active Members • ${pastMembers.length} Past Members (Historical Assignees Preserved)',
-                          style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                        ),
+                        info,
+                        if (btn != null) ...[
+                          const SizedBox(height: 10),
+                          btn,
+                        ],
                       ],
-                    ),
-                  ),
-                  if (appState.isAdmin)
-                    ElevatedButton.icon(
-                      onPressed: () => _showMemberDialog(context, appState),
-                      icon: const Icon(Icons.person_add, size: 16),
-                      label: const Text('ENROLL MEMBER'),
-                    ),
-                ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: info),
+                      if (btn != null) ...[
+                        const SizedBox(width: 12),
+                        btn,
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -125,7 +146,7 @@ class MembersScreen extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       itemCount: members.length,
       itemBuilder: (context, index) {
         final member = members[index];
@@ -135,7 +156,7 @@ class MembersScreen extends StatelessWidget {
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: Colors.white,
             border: Border.all(
@@ -143,62 +164,67 @@ class MembersScreen extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(3),
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: isPastList ? Colors.grey[500] : InstitutionalTheme.primaryNavy,
-                child: Text(
-                  member.name.isNotEmpty ? member.name[0] : '?',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 560;
+              final profileRow = Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: isPastList ? Colors.grey[500] : InstitutionalTheme.primaryNavy,
+                    child: Text(
+                      member.name.isNotEmpty ? member.name[0] : '?',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          member.name,
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: isPastList ? Colors.grey[700] : InstitutionalTheme.primaryNavy,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isPastList ? const Color(0xFFFEF3C7) : InstitutionalTheme.bgCompleted,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          child: Text(
-                            isPastList ? 'PAST MEMBER' : 'ACTIVE',
-                            style: TextStyle(
-                              color: isPastList ? const Color(0xFF92400E) : InstitutionalTheme.statusCompleted,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              member.name,
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: isPastList ? Colors.grey[700] : InstitutionalTheme.primaryNavy,
+                              ),
                             ),
-                          ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isPastList ? const Color(0xFFFEF3C7) : InstitutionalTheme.bgCompleted,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                              child: Text(
+                                isPastList ? 'PAST MEMBER' : 'ACTIVE',
+                                style: TextStyle(
+                                  color: isPastList ? const Color(0xFF92400E) : InstitutionalTheme.statusCompleted,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${member.designation} • ${member.email}',
+                          style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${member.designation} • ${member.email}',
-                      style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Wrap(
+                  ),
+                ],
+              );
+
+              final actionsWrap = Wrap(
                 spacing: 4,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -248,8 +274,27 @@ class MembersScreen extends StatelessWidget {
                       ),
                   ],
                 ],
-              ),
-            ],
+              );
+
+              if (isCompact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    profileRow,
+                    const SizedBox(height: 10),
+                    actionsWrap,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: profileRow),
+                  const SizedBox(width: 10),
+                  actionsWrap,
+                ],
+              );
+            },
           ),
         );
       },

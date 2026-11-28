@@ -19,48 +19,69 @@ class PastMeetingsScreen extends StatelessWidget {
         children: [
           // Header Ribbon
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: const BoxDecoration(
               color: InstitutionalTheme.creamSurface,
               border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 620;
+                final headerInfo = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'ARCHIVE OF PAST INSTITUTIONAL SESSIONS',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: InstitutionalTheme.primaryNavy,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Preserved Proceedings, Minutes and Work-Done Registers (${meetings.length} Sessions on Record)',
+                      style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                    ),
+                  ],
+                );
+                final deleteBtn = (appState.isAdmin && appState.lastMeeting != null)
+                    ? OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: InstitutionalTheme.statusEliminated,
+                          side: const BorderSide(color: InstitutionalTheme.statusEliminated),
+                        ),
+                        onPressed: () => _confirmDeleteLastMeeting(context, appState),
+                        icon: const Icon(Icons.delete_outline, size: 16),
+                        label: const Text('DELETE LAST MEETING'),
+                      )
+                    : null;
+
+                if (isCompact) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'ARCHIVE OF PAST INSTITUTIONAL SESSIONS',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: InstitutionalTheme.primaryNavy,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Preserved Proceedings, Minutes and Work-Done Registers (${meetings.length} Sessions on Record)',
-                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                      ),
+                      headerInfo,
+                      if (deleteBtn != null) ...[
+                        const SizedBox(height: 10),
+                        deleteBtn,
+                      ],
                     ],
-                  ),
-                ),
-                if (appState.isAdmin && appState.lastMeeting != null) ...[
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: InstitutionalTheme.statusEliminated,
-                      side: const BorderSide(color: InstitutionalTheme.statusEliminated),
-                    ),
-                    onPressed: () => _confirmDeleteLastMeeting(context, appState),
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('DELETE LAST MEETING'),
-                  ),
-                ],
-              ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: headerInfo),
+                    if (deleteBtn != null) ...[
+                      const SizedBox(width: 12),
+                      deleteBtn,
+                    ],
+                  ],
+                );
+              },
             ),
           ),
 
@@ -69,7 +90,7 @@ class PastMeetingsScreen extends StatelessWidget {
             child: meetings.isEmpty
                 ? const Center(child: Text('No past meetings recorded in institutional archive.'))
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                     itemCount: meetings.length,
                     itemBuilder: (context, index) {
                       final meeting = meetings[index];
@@ -89,117 +110,160 @@ class PastMeetingsScreen extends StatelessWidget {
                           ),
                           borderRadius: BorderRadius.circular(3),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Row(
-                            children: [
-                              // Date Stamp Box
-                              Container(
-                                width: 100,
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                decoration: BoxDecoration(
-                                  color: InstitutionalTheme.creamSurface,
-                                  border: Border.all(color: InstitutionalTheme.borderLedger),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                                child: Column(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isCompact = constraints.maxWidth < 620;
+                            final infoColumn = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
-                                      DateFormat('yyyy').format(meeting.meetingDate),
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
+                                      meeting.title.isNotEmpty ? meeting.title : 'Institutional Session',
+                                      style: const TextStyle(
+                                        fontFamily: 'serif',
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: InstitutionalTheme.primaryNavy,
+                                      ),
                                     ),
-                                    Text(
-                                      DateFormat('MMM d').format(meeting.meetingDate).toUpperCase(),
-                                      style: const TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w800, color: InstitutionalTheme.primaryNavy),
-                                    ),
-                                    Text(
-                                      DateFormat('EEEE').format(meeting.meetingDate),
-                                      style: const TextStyle(fontSize: 10, color: InstitutionalTheme.textMuted),
-                                    ),
+                                    if (isCurrentActive)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(color: InstitutionalTheme.statusCompleted, borderRadius: BorderRadius.circular(2)),
+                                        child: const Text('ACTIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                      ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(width: 18),
+                                const SizedBox(height: 6),
+                                Text(
+                                  meeting.notes.isNotEmpty ? meeting.notes : 'Session minutes preserved in institutional repository.',
+                                  style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    _badge('${newTasks.length} New Tasks', InstitutionalTheme.primaryNavy),
+                                    _badge('${carriedTasks.length} Carried Tasks', InstitutionalTheme.goldDark),
+                                    _badge('${workDoneLogs.length} Actions Logged', const Color(0xFF0F766E)),
+                                  ],
+                                ),
+                              ],
+                            );
 
-                              // Meeting Information
-                              Expanded(
+                            final actionButtons = Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (appState.isAdmin && isLastMeeting)
+                                  IconButton(
+                                    tooltip: 'Delete Last Meeting (Admin Only)',
+                                    onPressed: () => _confirmDeleteLastMeeting(context, appState),
+                                    icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated),
+                                  ),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: InstitutionalTheme.primaryNavy,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (ctx) => MeetingDetailScreen(meeting: meeting),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.arrow_forward, size: 16),
+                                  label: const Text('OPEN PROCEEDINGS'),
+                                ),
+                              ],
+                            );
+
+                            if (isCompact) {
+                              return Padding(
+                                padding: const EdgeInsets.all(16),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 4,
-                                      crossAxisAlignment: WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          meeting.title.isNotEmpty ? meeting.title : 'Institutional Session',
-                                          style: const TextStyle(
-                                            fontFamily: 'serif',
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            color: InstitutionalTheme.primaryNavy,
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: InstitutionalTheme.creamSurface,
+                                        border: Border.all(color: InstitutionalTheme.borderLedger),
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.calendar_today, size: 13, color: InstitutionalTheme.goldDark),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            '${DateFormat('MMM d, yyyy').format(meeting.meetingDate).toUpperCase()} • ${DateFormat('EEEE').format(meeting.meetingDate)}',
+                                            style: const TextStyle(
+                                              fontFamily: 'serif',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: InstitutionalTheme.primaryNavy,
+                                            ),
                                           ),
-                                        ),
-                                        if (isCurrentActive)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: InstitutionalTheme.statusCompleted, borderRadius: BorderRadius.circular(2)),
-                                            child: const Text('ACTIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-                                          ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      meeting.notes.isNotEmpty ? meeting.notes : 'Session minutes preserved in institutional repository.',
-                                      style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    // Counts row
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      children: [
-                                        _badge('${newTasks.length} New Tasks', InstitutionalTheme.primaryNavy),
-                                        _badge('${carriedTasks.length} Carried Tasks', InstitutionalTheme.goldDark),
-                                        _badge('${workDoneLogs.length} Actions Logged', const Color(0xFF0F766E)),
-                                      ],
+                                    const SizedBox(height: 12),
+                                    infoColumn,
+                                    const SizedBox(height: 14),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: actionButtons,
                                     ),
                                   ],
                                 ),
-                              ),
+                              );
+                            }
 
-                              const SizedBox(width: 16),
-
-                              // Actions Column
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                            return Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Row(
                                 children: [
-                                  if (appState.isAdmin && isLastMeeting)
-                                    IconButton(
-                                      tooltip: 'Delete Last Meeting (Admin Only)',
-                                      onPressed: () => _confirmDeleteLastMeeting(context, appState),
-                                      icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated),
+                                  Container(
+                                    width: 100,
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                    decoration: BoxDecoration(
+                                      color: InstitutionalTheme.creamSurface,
+                                      border: Border.all(color: InstitutionalTheme.borderLedger),
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: InstitutionalTheme.primaryNavy,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (ctx) => MeetingDetailScreen(meeting: meeting),
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          DateFormat('yyyy').format(meeting.meetingDate),
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
                                         ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.arrow_forward, size: 16),
-                                    label: const Text('OPEN PROCEEDINGS'),
+                                        Text(
+                                          DateFormat('MMM d').format(meeting.meetingDate).toUpperCase(),
+                                          style: const TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w800, color: InstitutionalTheme.primaryNavy),
+                                        ),
+                                        Text(
+                                          DateFormat('EEEE').format(meeting.meetingDate),
+                                          style: const TextStyle(fontSize: 10, color: InstitutionalTheme.textMuted),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 18),
+                                  Expanded(child: infoColumn),
+                                  const SizedBox(width: 16),
+                                  actionButtons,
                                 ],
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       );
                     },

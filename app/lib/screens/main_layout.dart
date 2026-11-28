@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../theme/institutional_theme.dart';
 import '../widgets/institutional_sidebar.dart';
 import '../widgets/institutional_app_bar.dart';
 import '../widgets/institutional_bottom_nav.dart';
@@ -93,10 +94,15 @@ class MainLayout extends StatelessWidget {
             ),
           );
         } else {
-          // Android / Mobile: Bottom Navigation Bar + Institutional Docket Cards
+          // Mobile / Narrow Web: Drawer gives access to ALL Desktop sections + Bottom Nav quick tabs
           return Scaffold(
             appBar: InstitutionalAppBar(
               title: _getTitle(appState.selectedNavIndex, appState.activeMeeting != null, appState.isAdmin),
+            ),
+            drawer: const Drawer(
+              width: 280,
+              backgroundColor: InstitutionalTheme.primaryNavy,
+              child: SafeArea(child: InstitutionalSidebar()),
             ),
             body: content,
             bottomNavigationBar: const InstitutionalBottomNav(),

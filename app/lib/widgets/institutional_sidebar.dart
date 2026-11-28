@@ -307,6 +307,9 @@ class InstitutionalSidebar extends StatelessWidget {
     return InkWell(
       onTap: () {
         context.read<AppState>().setNavIndex(index);
+        if (Scaffold.maybeOf(context)?.isDrawerOpen == true) {
+          Navigator.of(context).pop();
+        }
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),

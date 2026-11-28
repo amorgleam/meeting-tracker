@@ -93,8 +93,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       );
     }
 
+    final isMobile = MediaQuery.of(context).size.width < 640;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isMobile ? 14 : 24),
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 820),
@@ -103,7 +105,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             children: [
               // Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 18),
                 decoration: const BoxDecoration(
                   color: InstitutionalTheme.primaryNavy,
                   borderRadius: BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
@@ -112,32 +114,34 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   children: [
                     Icon(Icons.admin_panel_settings, color: InstitutionalTheme.goldAccent, size: 26),
                     SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ADMINISTRATIVE GOVERNANCE & PROTOCOL CONFIGURATION',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: InstitutionalTheme.creamBackground,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ADMINISTRATIVE GOVERNANCE & PROTOCOL CONFIGURATION',
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: InstitutionalTheme.creamBackground,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Enforce institutional rules, synchronization endpoints and role authorizations',
-                          style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
-                        ),
-                      ],
+                          SizedBox(height: 2),
+                          Text(
+                            'Enforce institutional rules, synchronization endpoints and role authorizations',
+                            style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
 
               Container(
-                padding: const EdgeInsets.all(28),
+                padding: EdgeInsets.all(isMobile ? 16 : 28),
                 decoration: BoxDecoration(
                   color: InstitutionalTheme.creamCard,
                   border: Border.all(color: InstitutionalTheme.borderLedger),
@@ -165,72 +169,72 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     const SizedBox(height: 14),
 
                     // Mode A: Strict (Default)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
                         color: settings.completionRule == CompletionRuleMode.strict ? InstitutionalTheme.creamSurface : Colors.white,
-                        border: Border.all(
-                          color: settings.completionRule == CompletionRuleMode.strict ? InstitutionalTheme.primaryNavy : InstitutionalTheme.borderLedger,
-                          width: settings.completionRule == CompletionRuleMode.strict ? 1.5 : 1,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(3),
+                          side: BorderSide(
+                            color: settings.completionRule == CompletionRuleMode.strict ? InstitutionalTheme.primaryNavy : InstitutionalTheme.borderLedger,
+                            width: settings.completionRule == CompletionRuleMode.strict ? 1.5 : 1,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: RadioListTile<CompletionRuleMode>(
-                        value: CompletionRuleMode.strict,
-                        groupValue: settings.completionRule,
-                        onChanged: appState.isAdmin
-                            ? (val) {
-                                if (val != null) appState.updateCompletionRule(val);
-                              }
-                            : null,
-                        title: const Row(
-                          children: [
-                            Text(
-                              'MODE A: STRICT (DEFAULT INSTITUTIONAL MANDATE)',
-                              style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                        child: RadioListTile<CompletionRuleMode>(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          value: CompletionRuleMode.strict,
+                          groupValue: settings.completionRule,
+                          onChanged: appState.isAdmin
+                              ? (val) {
+                                  if (val != null) appState.updateCompletionRule(val);
+                                }
+                              : null,
+                          title: const Text(
+                            'MODE A: STRICT (DEFAULT INSTITUTIONAL MANDATE)',
+                            style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                          ),
+                          subtitle: const Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: Text(
+                              'A main task with subtasks can be set to "Completed" ONLY when ALL its subtasks are Completed. Subtasks marked Eliminated or Pending will prevent completion.',
+                              style: TextStyle(fontSize: 12, color: InstitutionalTheme.textBody),
                             ),
-                          ],
-                        ),
-                        subtitle: const Padding(
-                          padding: EdgeInsets.only(top: 6),
-                          child: Text(
-                            'A main task with subtasks can be set to "Completed" ONLY when ALL its subtasks are Completed. Subtasks marked Eliminated or Pending will prevent completion.',
-                            style: TextStyle(fontSize: 12, color: InstitutionalTheme.textBody),
                           ),
                         ),
                       ),
                     ),
 
                     // Mode B: Relaxed
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Material(
                         color: settings.completionRule == CompletionRuleMode.relaxed ? InstitutionalTheme.creamSurface : Colors.white,
-                        border: Border.all(
-                          color: settings.completionRule == CompletionRuleMode.relaxed ? InstitutionalTheme.primaryNavy : InstitutionalTheme.borderLedger,
-                          width: settings.completionRule == CompletionRuleMode.relaxed ? 1.5 : 1,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(3),
+                          side: BorderSide(
+                            color: settings.completionRule == CompletionRuleMode.relaxed ? InstitutionalTheme.primaryNavy : InstitutionalTheme.borderLedger,
+                            width: settings.completionRule == CompletionRuleMode.relaxed ? 1.5 : 1,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: RadioListTile<CompletionRuleMode>(
-                        value: CompletionRuleMode.relaxed,
-                        groupValue: settings.completionRule,
-                        onChanged: appState.isAdmin
-                            ? (val) {
-                                if (val != null) appState.updateCompletionRule(val);
-                              }
-                            : null,
-                        title: const Text(
-                          'MODE B: RELAXED (PERMISSIVE RESOLUTION)',
-                          style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
-                        ),
-                        subtitle: const Padding(
-                          padding: EdgeInsets.only(top: 6),
-                          child: Text(
-                            'Allowed when EVERY subtask is either Completed or Eliminated, with AT LEAST ONE Completed. Allows completion when minor non-viable subtasks were formally cancelled.',
-                            style: TextStyle(fontSize: 12, color: InstitutionalTheme.textBody),
+                        child: RadioListTile<CompletionRuleMode>(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          value: CompletionRuleMode.relaxed,
+                          groupValue: settings.completionRule,
+                          onChanged: appState.isAdmin
+                              ? (val) {
+                                  if (val != null) appState.updateCompletionRule(val);
+                                }
+                              : null,
+                          title: const Text(
+                            'MODE B: RELAXED (PERMISSIVE RESOLUTION)',
+                            style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                          ),
+                          subtitle: const Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Allowed when EVERY subtask is either Completed or Eliminated, with AT LEAST ONE Completed. Allows completion when minor non-viable subtasks were formally cancelled.',
+                              style: TextStyle(fontSize: 12, color: InstitutionalTheme.textBody),
+                            ),
                           ),
                         ),
                       ),
@@ -251,13 +255,15 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             children: [
                               Icon(Icons.gavel, size: 16, color: InstitutionalTheme.statusOverride),
                               SizedBox(width: 8),
-                              Text(
-                                'EXECUTIVE OVERRIDE ("FORCE COMPLETE") PRIVILEGE',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                  color: InstitutionalTheme.statusOverride,
+                              Expanded(
+                                child: Text(
+                                  'EXECUTIVE OVERRIDE ("FORCE COMPLETE") PRIVILEGE',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                    color: InstitutionalTheme.statusOverride,
+                                  ),
                                 ),
                               ),
                             ],
@@ -293,30 +299,24 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _newAdminPwController,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                labelText: 'New Admin Password',
-                                hintText: 'Minimum 4 characters',
-                              ),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final pw1 = TextField(
+                            controller: _newAdminPwController,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'New Admin Password',
+                              hintText: 'Minimum 4 characters',
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: _confirmAdminPwController,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Confirm Admin Password',
-                              ),
+                          );
+                          final pw2 = TextField(
+                            controller: _confirmAdminPwController,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Confirm Admin Password',
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          ElevatedButton.icon(
+                          );
+                          final updateBtn = ElevatedButton.icon(
                             onPressed: () async {
                               final pw = _newAdminPwController.text.trim();
                               final conf = _confirmAdminPwController.text.trim();
@@ -352,8 +352,29 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             },
                             icon: const Icon(Icons.lock_reset, size: 16),
                             label: const Text('UPDATE ADMIN PASSWORD'),
-                          ),
-                        ],
+                          );
+                          if (constraints.maxWidth < 600) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                pw1,
+                                const SizedBox(height: 10),
+                                pw2,
+                                const SizedBox(height: 12),
+                                updateBtn,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: pw1),
+                              const SizedBox(width: 12),
+                              Expanded(child: pw2),
+                              const SizedBox(width: 12),
+                              updateBtn,
+                            ],
+                          );
+                        },
                       ),
                     ],
 
@@ -438,12 +459,15 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Text(
-                                  palette['name']!,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                    color: isSelected ? primColor : InstitutionalTheme.textDark,
+                                Flexible(
+                                  child: Text(
+                                    palette['name']!,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                      color: isSelected ? primColor : InstitutionalTheme.textDark,
+                                    ),
                                   ),
                                 ),
                                 if (isSelected) ...[
@@ -458,29 +482,23 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     ),
 
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _primaryHexController,
-                            decoration: const InputDecoration(
-                              labelText: 'Primary Color Hex (e.g. #1F3A5F)',
-                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final primField = TextField(
+                          controller: _primaryHexController,
+                          decoration: const InputDecoration(
+                            labelText: 'Primary Color Hex (e.g. #1F3A5F)',
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _accentHexController,
-                            decoration: const InputDecoration(
-                              labelText: 'Accent Color Hex (e.g. #B8923A)',
-                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            ),
+                        );
+                        final accField = TextField(
+                          controller: _accentHexController,
+                          decoration: const InputDecoration(
+                            labelText: 'Accent Color Hex (e.g. #B8923A)',
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        ElevatedButton(
+                        );
+                        final applyBtn = ElevatedButton(
                           onPressed: () {
                             final prim = _primaryHexController.text.trim();
                             final acc = _accentHexController.text.trim();
@@ -496,8 +514,29 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             );
                           },
                           child: const Text('APPLY HEX'),
-                        ),
-                      ],
+                        );
+                        if (constraints.maxWidth < 540) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              primField,
+                              const SizedBox(height: 10),
+                              accField,
+                              const SizedBox(height: 10),
+                              applyBtn,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: primField),
+                            const SizedBox(width: 10),
+                            Expanded(child: accField),
+                            const SizedBox(width: 10),
+                            applyBtn,
+                          ],
+                        );
+                      },
                     ),
 
                     if (appState.isAdmin) ...[
@@ -523,50 +562,73 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Include Official Letterhead on PDF Exports', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                      subtitle: const Text('When enabled, the header banner will be rendered prominently at the top of generated PDFs.', style: TextStyle(fontSize: 12)),
-                      value: settings.enableLetterhead,
-                      activeColor: InstitutionalTheme.primaryNavy,
-                      onChanged: (val) {
-                        appState.updateSettings(settings.copyWith(enableLetterhead: val));
-                      },
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Include Official Letterhead on PDF Exports', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                        subtitle: const Text('When enabled, the header banner will be rendered prominently at the top of generated PDFs.', style: TextStyle(fontSize: 12)),
+                        value: settings.enableLetterhead,
+                        activeColor: InstitutionalTheme.primaryNavy,
+                        onChanged: (val) {
+                          appState.updateSettings(settings.copyWith(enableLetterhead: val));
+                        },
+                      ),
                     ),
 
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _orgNameController,
-                            decoration: const InputDecoration(labelText: 'Organization / Institution Name'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: _orgSubtitleController,
-                            decoration: const InputDecoration(labelText: 'Department / Sub-header (e.g. Office of Secretariat)'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        IconButton(
-                          icon: const Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
-                          tooltip: 'Save Header Titles',
-                          onPressed: () {
-                            appState.updateSettings(
-                              settings.copyWith(
-                                organizationName: _orgNameController.text.trim(),
-                                organizationSubtitle: _orgSubtitleController.text.trim(),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final orgField = TextField(
+                          controller: _orgNameController,
+                          decoration: const InputDecoration(labelText: 'Organization / Institution Name'),
+                        );
+                        final subField = TextField(
+                          controller: _orgSubtitleController,
+                          decoration: const InputDecoration(labelText: 'Department / Sub-header (e.g. Office of Secretariat)'),
+                        );
+                        void saveHeaders() {
+                          appState.updateSettings(
+                            settings.copyWith(
+                              organizationName: _orgNameController.text.trim(),
+                              organizationSubtitle: _orgSubtitleController.text.trim(),
+                            ),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Organization letterhead titles saved.')),
+                          );
+                        }
+
+                        if (constraints.maxWidth < 540) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              orgField,
+                              const SizedBox(height: 10),
+                              subField,
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: saveHeaders,
+                                icon: const Icon(Icons.save, size: 16),
+                                label: const Text('SAVE HEADER TITLES'),
                               ),
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Organization letterhead titles saved.')),
-                            );
-                          },
-                        ),
-                      ],
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: orgField),
+                            const SizedBox(width: 12),
+                            Expanded(child: subField),
+                            const SizedBox(width: 12),
+                            IconButton(
+                              icon: const Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
+                              tooltip: 'Save Header Titles',
+                              onPressed: saveHeaders,
+                            ),
+                          ],
+                        );
+                      },
                     ),
 
                     const SizedBox(height: 16),
@@ -699,38 +761,59 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       ),
                     ] else ...[
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: InstitutionalTheme.creamSurface,
                           border: Border.all(color: InstitutionalTheme.borderLedger, style: BorderStyle.solid),
                           borderRadius: BorderRadius.circular(3),
                         ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.image_outlined, size: 36, color: InstitutionalTheme.textMuted),
-                            const SizedBox(width: 16),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'No Letterhead Uploaded',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: InstitutionalTheme.primaryNavy),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Upload a high-resolution PNG or JPG header graphic to brand your PDF outputs.',
-                                    style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ElevatedButton.icon(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final uploadBtn = ElevatedButton.icon(
                               onPressed: () => _pickLetterheadImage(context, appState),
                               icon: const Icon(Icons.upload_file, size: 16),
                               label: const Text('UPLOAD LETTERHEAD'),
-                            ),
-                          ],
+                            );
+                            const infoRow = Row(
+                              children: [
+                                Icon(Icons.image_outlined, size: 32, color: InstitutionalTheme.textMuted),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'No Letterhead Uploaded',
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Upload a high-resolution PNG or JPG header graphic to brand your PDF outputs.',
+                                        style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                            if (constraints.maxWidth < 540) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  infoRow,
+                                  const SizedBox(height: 12),
+                                  uploadBtn,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                const Expanded(child: infoRow),
+                                const SizedBox(width: 12),
+                                uploadBtn,
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -833,38 +916,44 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'CONNECTED DEVICES (${devices.length})',
-                                  style: const TextStyle(
-                                    fontFamily: 'serif',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.8,
-                                    color: InstitutionalTheme.primaryNavy,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: devices.isNotEmpty ? const Color(0xFFE6F4EA) : InstitutionalTheme.creamSurface,
-                                    border: Border.all(
-                                      color: devices.isNotEmpty ? const Color(0xFF1E7E34) : InstitutionalTheme.borderLedger,
-                                    ),
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                  child: Text(
-                                    devices.isNotEmpty ? 'REALTIME HUB ACTIVE' : 'WAITING FOR CONNECTION',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: devices.isNotEmpty ? const Color(0xFF1E7E34) : InstitutionalTheme.textMuted,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  Text(
+                                    'CONNECTED DEVICES (${devices.length})',
+                                    style: const TextStyle(
+                                      fontFamily: 'serif',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.8,
+                                      color: InstitutionalTheme.primaryNavy,
                                     ),
                                   ),
-                                ),
-                              ],
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: devices.isNotEmpty ? const Color(0xFFE6F4EA) : InstitutionalTheme.creamSurface,
+                                      border: Border.all(
+                                        color: devices.isNotEmpty ? const Color(0xFF1E7E34) : InstitutionalTheme.borderLedger,
+                                      ),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                    child: Text(
+                                      devices.isNotEmpty ? 'REALTIME HUB ACTIVE' : 'WAITING FOR CONNECTION',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: devices.isNotEmpty ? const Color(0xFF1E7E34) : InstitutionalTheme.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 6),
                             const Text(
@@ -999,33 +1088,37 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         border: Border.all(color: InstitutionalTheme.statusEliminated.withOpacity(0.4)),
                         borderRadius: BorderRadius.circular(3),
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.cleaning_services_outlined, color: InstitutionalTheme.statusEliminated, size: 22),
-                          const SizedBox(width: 14),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'FRESH START — CLEAR MEETINGS & TASKS (KEEP MEMBERS)',
-                                  style: TextStyle(
-                                    fontFamily: 'serif',
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: InstitutionalTheme.statusEliminated,
-                                  ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const info = Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.cleaning_services_outlined, color: InstitutionalTheme.statusEliminated, size: 22),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'FRESH START — CLEAR MEETINGS & TASKS (KEEP MEMBERS)',
+                                      style: TextStyle(
+                                        fontFamily: 'serif',
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: InstitutionalTheme.statusEliminated,
+                                      ),
+                                    ),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Removes all past meetings, tasks, subtasks, and docket activity logs from this device and the cloud server while keeping all enrolled Members and login accounts.',
+                                      style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
+                                    ),
+                                  ],
                                 ),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Removes all past meetings, tasks, subtasks, and docket activity logs from this device and the cloud server while keeping all enrolled Members and login accounts.',
-                                  style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          OutlinedButton.icon(
+                              ),
+                            ],
+                          );
+                          final clearBtn = OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: InstitutionalTheme.statusEliminated,
                               side: const BorderSide(color: InstitutionalTheme.statusEliminated),
@@ -1033,16 +1126,36 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             onPressed: () => _confirmResetDocket(context, appState),
                             icon: const Icon(Icons.delete_sweep_outlined, size: 16),
                             label: const Text('CLEAR DOCKET'),
-                          ),
-                        ],
+                          );
+                          if (constraints.maxWidth < 560) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                info,
+                                const SizedBox(height: 12),
+                                clearBtn,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              const Expanded(child: info),
+                              const SizedBox(width: 12),
+                              clearBtn,
+                            ],
+                          );
+                        },
                       ),
                     ),
 
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
                       children: [
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
