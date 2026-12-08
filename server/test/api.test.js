@@ -311,6 +311,28 @@ test('Admin can provision Member account, change passwords, and view Account Act
   assert.equal(listAfterDel.some(m => m.id === m2.id), false);
   assert.equal(listAfterDel.some(m => m.id === m1.id), true);
 
+  // 8b. Admin ONLY can check and UNDO the deleted last meeting
+  const memberUndoRes = await fetch(`${baseUrl}/api/v1/meetings/undo-last`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${memberToken}` }
+  });
+  assert.equal(memberUndoRes.status, 403);
+
+  const checkDelRes = await fetch(`${baseUrl}/api/v1/meetings/deleted-last`, {
+    headers: { 'Authorization': `Bearer ${adminToken}` }
+  });
+  assert.equal(checkDelRes.status, 200);
+  const checkDelBody = await checkDelRes.json();
+  assert.equal(checkDelBody.deleted_meeting.id, m2.id);
+
+  const adminUndoRes = await fetch(`${baseUrl}/api/v1/meetings/undo-last`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${adminToken}` }
+  });
+  assert.equal(adminUndoRes.status, 200);
+  const listAfterUndo = await (await fetch(`${baseUrl}/api/v1/meetings`)).json();
+  assert.equal(listAfterUndo.some(m => m.id === m2.id), true);
+
   // 9. Admin archiving member disables login, restoring re-enables
   const archDenied = await fetch(`${baseUrl}/api/v1/auth/accounts/${memberUser.id}/status`, {
     method: 'PUT',

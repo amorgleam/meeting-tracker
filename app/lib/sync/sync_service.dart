@@ -649,6 +649,35 @@ class SyncService {
     }
   }
 
+  Future<Meeting?> fetchLastDeletedMeeting() async {
+    if (_authToken == null) return null;
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/meetings/deleted-last');
+      final response = await http.get(url, headers: _deviceHeaders()).timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        if (body['deleted_meeting'] != null) {
+          return Meeting.fromJson(Map<String, dynamic>.from(body['deleted_meeting'] as Map));
+        }
+        return null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<String?> undoDeleteLastMeetingOnServer() async {
+    if (_authToken == null) return null;
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/meetings/undo-last');
+      final response = await http.post(url, headers: _deviceHeaders()).timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message']?.toString() ?? 'Failed to restore deleted meeting on server.';
+    } catch (e) {
+      return 'Restored locally (offline: $e).';
+    }
+  }
+
   Future<void> updateMemberAccountStatus({
     required String accountOrMemberId,
     required bool isActive,

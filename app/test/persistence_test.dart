@@ -196,6 +196,45 @@ void main() {
       expect(appState.tasks.any((t) => t.title == 'Temp task in test meeting'), isFalse);
       expect(appState.tasks.any((t) => t.title == 'Legacy Task for Bob'), isTrue);
 
+      // Admin CAN undo the deleted last meeting from Settings
+      expect(appState.canUndoDeleteLastMeeting, isTrue);
+      final restoreErr = await appState.undoDeleteLastMeeting();
+      expect(restoreErr, isNull);
+      expect(appState.meetings.length, 2);
+      expect(appState.meetings.any((m) => m.id == mSecond.id), isTrue);
+      expect(appState.tasks.any((t) => t.title == 'Temp task in test meeting'), isTrue);
+
+      // Add a new subtask under past meeting mFirst's main task during mSecond
+      final pastMainTask = appState.tasks.firstWhere((t) => t.title == 'Legacy Task for Bob');
+      final pastNewSub = appState.addSubtask(
+        parentTaskId: pastMainTask.id,
+        title: 'Past Task New Subtask',
+        assignedMemberIds: [bobMember.id],
+      )!;
+      final orphanSubs = appState.getOrphanNewSubtasksForPastTasks(targetMeeting: mSecond);
+      expect(orphanSubs.map((s) => s.id), contains(pastNewSub.id));
+
+      // Edit subtask details (title, assignees, deadline, notes) and verify deadline change is separated from state transfers
+      appState.editTask(
+        taskId: pastNewSub.id,
+        title: 'Past Task New Subtask Updated',
+        description: 'Detailed instructions',
+        assignedMemberIds: [bobMember.id],
+        deadline: DateTime(2026, 12, 20),
+        note: 'Urgent follow-up',
+      );
+      final updatedSub = appState.tasks.firstWhere((t) => t.id == pastNewSub.id);
+      expect(updatedSub.title, 'Past Task New Subtask Updated');
+      expect(updatedSub.note, 'Urgent follow-up');
+      expect(updatedSub.deadline, DateTime(2026, 12, 20));
+      expect(appState.getStateTransfersForMeeting(mSecond.id), isEmpty);
+      expect(appState.getDeadlineChangesForMeeting(mSecond.id).length, 1);
+
+      // Real state transfer appears strictly in State Transfers and not in Deadline Changes
+      appState.updateTaskStatus(pastNewSub.id, 'In Progress');
+      expect(appState.getStateTransfersForMeeting(mSecond.id).length, 1);
+      expect(appState.getDeadlineChangesForMeeting(mSecond.id).length, 1);
+
       // Removing a member moves them to Past Members while preserving past task assignee lookup
       appState.deleteMember(bobMember.id);
       expect(appState.activeMembers.any((m) => m.id == bobMember.id), isFalse);

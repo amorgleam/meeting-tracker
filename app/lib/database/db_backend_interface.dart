@@ -19,6 +19,7 @@ abstract class LocalDbBackend {
   List<ActivityLog> getActivityLogs();
 
   void clearDocketKeepMembers();
+  void purgePastAuditBefore(String isoCutoff);
 
   List<Map<String, dynamic>> getPendingOutbox();
   void removeOutboxItem(String id);

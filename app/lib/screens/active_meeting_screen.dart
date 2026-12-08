@@ -8,6 +8,7 @@ import '../widgets/status_chip.dart';
 import '../widgets/blocked_dialog.dart';
 import '../widgets/override_dialog.dart';
 import '../widgets/note_dialog.dart';
+import '../widgets/edit_task_dialog.dart';
 import '../widgets/deadline_picker_field.dart';
 import '../widgets/deadline_badge.dart';
 
@@ -525,7 +526,14 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                         ),
                       ),
 
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 10),
+
+                      // Edit All Details Button
+                      IconButton(
+                        tooltip: 'Edit task details (Assignees, Deadline, Notes)',
+                        icon: const Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 20),
+                        onPressed: () => showEditTaskDialog(context, appState, task),
+                      ),
 
                       // Note Button
                       IconButton(
@@ -649,27 +657,37 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                             ),
                           ),
-                          IconButton(
-                            icon: Badge(
-                              isLabelVisible: task.note.isNotEmpty,
-                              label: const Text('!', style: TextStyle(fontSize: 9)),
-                              backgroundColor: InstitutionalTheme.goldAccent,
-                              child: Icon(
-                                task.note.isNotEmpty ? Icons.comment : Icons.comment_outlined,
-                                color: task.note.isNotEmpty ? InstitutionalTheme.goldDark : InstitutionalTheme.textMuted,
-                                size: 18,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Edit task details',
+                                icon: const Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 18),
+                                onPressed: () => showEditTaskDialog(context, appState, task),
                               ),
-                            ),
-                            onPressed: () {
-                              showDialog(
-                                context: context,
-                                builder: (ctx) => NoteDialog(
-                                  title: task.title,
-                                  initialNote: task.note,
-                                  onSave: (note) => appState.updateTaskNote(task.id, note),
+                              IconButton(
+                                icon: Badge(
+                                  isLabelVisible: task.note.isNotEmpty,
+                                  label: const Text('!', style: TextStyle(fontSize: 9)),
+                                  backgroundColor: InstitutionalTheme.goldAccent,
+                                  child: Icon(
+                                    task.note.isNotEmpty ? Icons.comment : Icons.comment_outlined,
+                                    color: task.note.isNotEmpty ? InstitutionalTheme.goldDark : InstitutionalTheme.textMuted,
+                                    size: 18,
+                                  ),
                                 ),
-                              );
-                            },
+                                onPressed: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => NoteDialog(
+                                      title: task.title,
+                                      initialNote: task.note,
+                                      onSave: (note) => appState.updateTaskNote(task.id, note),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -746,32 +764,73 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
 
   Widget _buildSubtaskRow(BuildContext context, AppState appState, TaskItem subtask) {
     final assignedMembers = appState.getMembers(subtask.assignedMemberIds);
+    final parentTask = appState.getParentMainTask(subtask);
+    final activeId = appState.activeMeeting?.id;
+    final isNewSubForPastMain =
+        activeId != null && subtask.meetingId == activeId && parentTask != null && parentTask.meetingId != activeId;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: InstitutionalTheme.borderLedger),
+        color: isNewSubForPastMain ? const Color(0xFFFEF3C7) : Colors.white,
+        border: Border.all(
+          color: isNewSubForPastMain ? const Color(0xFFD97706) : InstitutionalTheme.borderLedger,
+        ),
         borderRadius: BorderRadius.circular(2),
       ),
       child: Row(
         children: [
-          const Icon(Icons.subdirectory_arrow_right, size: 16, color: InstitutionalTheme.textMuted),
+          Icon(
+            Icons.subdirectory_arrow_right,
+            size: 16,
+            color: isNewSubForPastMain ? const Color(0xFF92400E) : InstitutionalTheme.textMuted,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  subtask.title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: InstitutionalTheme.textDark),
+                if (parentTask != null)
+                  Text(
+                    'Main Task: ${parentTask.title}',
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      subtask.title,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: InstitutionalTheme.textDark),
+                    ),
+                    if (isNewSubForPastMain)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD97706),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                        child: const Text(
+                          'NEW SUBTASK FOR PAST TASK',
+                          style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                      ),
+                  ],
                 ),
-                if (assignedMembers.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  assignedMembers.isNotEmpty
+                      ? 'Assigned: ${assignedMembers.map((m) => m.name).join(', ')}'
+                      : 'Assigned: Unassigned',
+                  style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted),
+                ),
+                if (subtask.note.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    assignedMembers.map((m) => m.name).join(', '),
-                    style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted),
+                    'Note: ${subtask.note}',
+                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: InstitutionalTheme.textBody),
                   ),
                 ],
                 const SizedBox(height: 4),
@@ -782,6 +841,11 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Edit Subtask Details',
+            icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
+            onPressed: () => showEditTaskDialog(context, appState, subtask),
           ),
           IconButton(
             icon: Icon(
@@ -800,7 +864,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           _buildStatusDropdown(context, appState, subtask, isCompact: true),
         ],
       ),

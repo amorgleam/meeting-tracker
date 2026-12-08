@@ -166,6 +166,21 @@ class LocalDbBackendWeb implements LocalDbBackend {
     _persist(_kMeta, _metadata);
   }
 
+  @override
+  void purgePastAuditBefore(String isoCutoff) {
+    final cutoff = DateTime.parse(isoCutoff);
+    final oldMeetingIds = _meetings.values
+        .where((m) => m.createdAt.isBefore(cutoff) && m.meetingDate.isBefore(cutoff))
+        .map((m) => m.id)
+        .toSet();
+    _meetings.removeWhere((id, _) => oldMeetingIds.contains(id));
+    _tasks.removeWhere((_, t) => t.createdAt.isBefore(cutoff) && oldMeetingIds.contains(t.meetingId));
+    _activityLogs.removeWhere((_, l) => l.timestamp.isBefore(cutoff) || oldMeetingIds.contains(l.meetingId));
+    _persist(_kMeetings, _meetings.values.map((e) => e.toJson()).toList());
+    _persist(_kTasks, _tasks.values.map((e) => e.toJson()).toList());
+    _persist(_kLogs, _activityLogs.values.map((e) => e.toJson()).toList());
+  }
+
   void _enqueueOutbox(String entityType, String entityId, String op, Map<String, dynamic> payload) {
     final now = DateTime.now().toIso8601String();
     final outboxId = '${entityType}_${entityId}_${DateTime.now().microsecondsSinceEpoch}';

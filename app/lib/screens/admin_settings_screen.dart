@@ -36,6 +36,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && context.read<AppState>().isAdmin) {
         context.read<AppState>().refreshConnectedDevices();
+        context.read<AppState>().refreshLastDeletedMeeting();
       }
     });
   }
@@ -1079,6 +1080,93 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     const SizedBox(height: 28),
                     const Divider(),
                     const SizedBox(height: 20),
+
+                    // UNDO DELETED LAST MEETING (ADMIN ONLY)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        border: Border.all(color: const Color(0xFFD97706).withOpacity(0.55)),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final deletedMeeting = appState.lastDeletedMeeting;
+                          final deletedLabel = deletedMeeting != null
+                              ? 'Last deleted meeting ready to restore: "${deletedMeeting.title.isNotEmpty ? deletedMeeting.title : 'Official Session'}" (${deletedMeeting.meetingDate.toIso8601String().split('T').first})'
+                              : 'No recently deleted last meeting waiting to be restored.';
+                          final info = Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.restore_outlined, color: Color(0xFFB45309), size: 22),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'UNDO DELETED LAST MEETING',
+                                      style: TextStyle(
+                                        fontFamily: 'serif',
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      deletedLabel,
+                                      style: const TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                          final undoBtn = ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFB45309),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: appState.canUndoDeleteLastMeeting
+                                ? () async {
+                                    final err = await appState.undoDeleteLastMeeting();
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          err ?? 'Deleted last meeting and its docket records have been restored.',
+                                        ),
+                                        backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.statusEliminated,
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(Icons.undo, size: 16),
+                            label: const Text('UNDO DELETE MEETING'),
+                          );
+                          if (constraints.maxWidth < 560) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                info,
+                                const SizedBox(height: 12),
+                                undoBtn,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: info),
+                              const SizedBox(width: 12),
+                              undoBtn,
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
 
                     // DOCKET FRESH START RESET (ADMIN ONLY)
                     Container(

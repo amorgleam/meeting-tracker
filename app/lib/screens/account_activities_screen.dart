@@ -62,146 +62,148 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
 
     return Container(
       color: InstitutionalTheme.creamBackground,
-      child: Column(
-        children: [
+      child: CustomScrollView(
+        slivers: [
           // Header Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            decoration: const BoxDecoration(
-              color: InstitutionalTheme.creamSurface,
-              border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 600;
-                const info = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ADMIN ACCOUNT ACTIVITIES & SECURITY AUDIT',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: InstitutionalTheme.primaryNavy,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Comprehensive log of sign-ins, member account provisioning, password updates, and docket actions',
-                      style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
-                    ),
-                  ],
-                );
-                final refreshBtn = OutlinedButton.icon(
-                  onPressed: () => appState.refreshAdminAccountsAndActivities(),
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('REFRESH AUDIT LOG'),
-                );
-                if (isCompact) {
-                  return Column(
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: const BoxDecoration(
+                color: InstitutionalTheme.creamSurface,
+                border: Border(bottom: BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5)),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 600;
+                  const info = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      info,
-                      const SizedBox(height: 10),
+                      Text(
+                        'ADMIN ACCOUNT ACTIVITIES & SECURITY AUDIT',
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: InstitutionalTheme.primaryNavy,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Comprehensive log of sign-ins, member account provisioning, password updates, and docket actions',
+                        style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                      ),
+                    ],
+                  );
+                  final refreshBtn = OutlinedButton.icon(
+                    onPressed: () => appState.refreshAdminAccountsAndActivities(),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('REFRESH AUDIT LOG'),
+                  );
+                  if (isCompact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        info,
+                        const SizedBox(height: 10),
+                        refreshBtn,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      const Expanded(child: info),
+                      const SizedBox(width: 12),
                       refreshBtn,
                     ],
                   );
-                }
-                return Row(
-                  children: [
-                    const Expanded(child: info),
-                    const SizedBox(width: 12),
-                    refreshBtn,
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
 
-          // Scrollable KPIs, Filter Controls, & Audit Register
-          Expanded(
-            child: ListView(
-              children: [
-                // KPI Strip
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  color: Colors.white,
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      _metricTile('TOTAL ACCOUNT EVENTS', activities.length.toString(), InstitutionalTheme.primaryNavy),
-                      _metricTile('SUCCESSFUL SIGN-INS', loginSuccessCount.toString(), InstitutionalTheme.statusCompleted),
-                      _metricTile('PASSWORD CHANGES', pwChangesCount.toString(), InstitutionalTheme.goldDark),
-                      _metricTile('PROVISIONED ACCOUNTS', accounts.length.toString(), InstitutionalTheme.statusPending),
-                      _metricTile('DOCKET STATE CHANGES', docketLogs.length.toString(), InstitutionalTheme.textDark),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-
-                // Filter Controls
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  color: InstitutionalTheme.creamSurface,
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final cat in [
-                        ('ALL', 'All Account Events'),
-                        ('AUTH', 'Sign-Ins & Logouts'),
-                        ('ACCOUNTS', 'Enrollments & Passwords'),
-                        ('DOCKET', 'Member Task Actions'),
-                      ])
-                        ChoiceChip(
-                          label: Text(cat.$2),
-                          selected: _selectedCategory == cat.$1,
-                          selectedColor: InstitutionalTheme.primaryNavy,
-                          labelStyle: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: _selectedCategory == cat.$1 ? Colors.white : InstitutionalTheme.textDark,
-                          ),
-                          onSelected: (_) => setState(() => _selectedCategory = cat.$1),
-                        ),
-                      if (_selectedCategory != 'DOCKET')
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 320),
-                          child: DropdownButton<String>(
-                            value: _selectedEmailFilter,
-                            isExpanded: true,
-                            underline: const SizedBox(),
-                            style: const TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
-                            items: [
-                              const DropdownMenuItem(value: 'ALL', child: Text('Filter Account: All Users', overflow: TextOverflow.ellipsis)),
-                              ...accounts.map(
-                                (a) => DropdownMenuItem(
-                                  value: a.email,
-                                  child: Text('${a.name} (${a.email})', overflow: TextOverflow.ellipsis),
-                                ),
-                              ),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) setState(() => _selectedEmailFilter = val);
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Activity Register Table
-                _selectedCategory == 'DOCKET'
-                    ? _buildDocketLogsList(docketLogs, dateFmt)
-                    : _buildAccountActivitiesList(filteredActivities, dateFmt),
-              ],
+          // KPI Strip
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              color: Colors.white,
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 10,
+                children: [
+                  _metricTile('TOTAL ACCOUNT EVENTS', activities.length.toString(), InstitutionalTheme.primaryNavy),
+                  _metricTile('SUCCESSFUL SIGN-INS', loginSuccessCount.toString(), InstitutionalTheme.statusCompleted),
+                  _metricTile('PASSWORD CHANGES', pwChangesCount.toString(), InstitutionalTheme.goldDark),
+                  _metricTile('PROVISIONED ACCOUNTS', accounts.length.toString(), InstitutionalTheme.statusPending),
+                  _metricTile('DOCKET STATE CHANGES', docketLogs.length.toString(), InstitutionalTheme.textDark),
+                ],
+              ),
             ),
+          ),
+          const SliverToBoxAdapter(child: Divider(height: 1)),
+
+          // Filter Controls
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              color: InstitutionalTheme.creamSurface,
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final cat in [
+                    ('ALL', 'All Account Events'),
+                    ('AUTH', 'Sign-Ins & Logouts'),
+                    ('ACCOUNTS', 'Enrollments & Passwords'),
+                    ('DOCKET', 'Member Task Actions'),
+                  ])
+                    ChoiceChip(
+                      label: Text(cat.$2),
+                      selected: _selectedCategory == cat.$1,
+                      selectedColor: InstitutionalTheme.primaryNavy,
+                      labelStyle: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: _selectedCategory == cat.$1 ? Colors.white : InstitutionalTheme.textDark,
+                      ),
+                      onSelected: (_) => setState(() => _selectedCategory = cat.$1),
+                    ),
+                  if (_selectedCategory != 'DOCKET')
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 310),
+                      child: DropdownButton<String>(
+                        value: _selectedEmailFilter,
+                        isExpanded: true,
+                        underline: const SizedBox(),
+                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'ALL',
+                            child: Text('Filter Account: All Users', overflow: TextOverflow.ellipsis),
+                          ),
+                          ...accounts.map(
+                            (a) => DropdownMenuItem(
+                              value: a.email,
+                              child: Text('${a.name} (${a.email})', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _selectedEmailFilter = val);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          // Activity Register Table
+          SliverToBoxAdapter(
+            child: _selectedCategory == 'DOCKET'
+                ? _buildDocketLogsList(docketLogs, dateFmt)
+                : _buildAccountActivitiesList(filteredActivities, dateFmt),
           ),
         ],
       ),
@@ -215,7 +217,6 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
         child: Center(
           child: Text(
             'No account activity events recorded for the selected filter.',
-            textAlign: TextAlign.center,
             style: TextStyle(color: InstitutionalTheme.textMuted),
           ),
         ),

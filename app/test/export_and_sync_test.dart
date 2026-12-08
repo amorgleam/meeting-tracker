@@ -1,3 +1,4 @@
+import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meeting_tracker/models/meeting_model.dart';
 import 'package:meeting_tracker/models/task_model.dart';
@@ -98,17 +99,93 @@ void main() {
       ];
     });
 
-    test('Meeting Proceedings Excel generation creates file buffer without error', () async {
+    test('Meeting Proceedings Excel generation creates file buffer with Main Task, Subtask, Past-Task Subtask & Deadline sheet', () async {
+      final now = testMeeting.meetingDate;
+      final newSubtask = TaskItem(
+        id: 'task-new-sub-1',
+        meetingId: 'meet-101',
+        parentTaskId: 'task-new-1',
+        title: 'Procure Fingerprint Readers',
+        status: 'Pending',
+        assignedMemberIds: ['mem-2'],
+        originMeetingDate: now,
+        deadline: now.add(const Duration(days: 10)),
+        note: 'Vendor quote received',
+        createdAt: now,
+        updatedAt: now,
+        deviceId: 'test',
+      );
+      final pastTaskNewSub = TaskItem(
+        id: 'task-past-sub-1',
+        meetingId: 'meet-101',
+        parentTaskId: 'task-cf-1',
+        title: 'Calibrate Thermal Sensor Array',
+        status: 'Pending',
+        assignedMemberIds: ['mem-1'],
+        originMeetingDate: now,
+        deadline: now.add(const Duration(days: 5)),
+        note: 'Added during Dec session',
+        createdAt: now,
+        updatedAt: now,
+        deviceId: 'test',
+      );
+      final deadlineLog = ActivityLog(
+        id: 'log-dl-1',
+        taskId: 'task-cf-1',
+        meetingId: 'meet-101',
+        taskTitle: 'Upgrade High-Security Vault Sensors',
+        oldState: 'DEADLINE',
+        newState: '2026-12-20',
+        userId: 'mem-1',
+        userName: 'Arthur Pendelton',
+        timestamp: now,
+        note: 'Deadline changed from Unset to 2026-12-20',
+        createdAt: now,
+        updatedAt: now,
+        deviceId: 'test',
+      );
+
+      final allTasks = [...newTasks, newSubtask, ...carriedTasks, pastTaskNewSub];
+      final bytes = ExportService.buildMeetingExcelBytes(
+        meeting: testMeeting,
+        newTasks: [...newTasks, newSubtask],
+        newSubtasksForPastTasks: [pastTaskNewSub],
+        carriedTasks: [...carriedTasks, pastTaskNewSub],
+        workDoneLogs: workDoneLogs,
+        deadlineChangeLogs: [deadlineLog],
+        allTasks: allTasks,
+        members: testMembers,
+      );
       final exportPath = await ExportService.exportMeetingToExcel(
         meeting: testMeeting,
-        newTasks: newTasks,
-        carriedTasks: carriedTasks,
+        newTasks: [...newTasks, newSubtask],
+        newSubtasksForPastTasks: [pastTaskNewSub],
+        carriedTasks: [...carriedTasks, pastTaskNewSub],
         workDoneLogs: workDoneLogs,
+        deadlineChangeLogs: [deadlineLog],
+        allTasks: allTasks,
         members: testMembers,
       );
 
       expect(exportPath, isNotEmpty);
       expect(exportPath.endsWith('.xlsx'), isTrue);
+
+      final decoded = Excel.decodeBytes(bytes);
+      expect(decoded.tables.keys, contains('Section A - New Tasks'));
+      expect(decoded.tables.keys, contains('Section C - State Transfers'));
+      expect(decoded.tables.keys, contains('Section D - Deadline Changes'));
+
+      final secA = decoded['Section A - New Tasks'];
+      // Header row has Main Task (col 0) immediately followed by Subtask (col 1)
+      expect(secA.rows[0][0]?.value?.toString(), 'Main Task');
+      expect(secA.rows[0][1]?.value?.toString(), 'Subtask');
+      // Row 1: New Main Task; Row 2: Its Subtask; Row 3: Past-task new subtask with auto-note
+      expect(secA.rows[1][0]?.value?.toString(), 'Deploy Institutional Biometric Terminals');
+      expect(secA.rows[2][0]?.value?.toString(), 'Deploy Institutional Biometric Terminals');
+      expect(secA.rows[2][1]?.value?.toString(), contains('Procure Fingerprint Readers'));
+      expect(secA.rows[3][0]?.value?.toString(), contains('Upgrade High-Security Vault Sensors'));
+      expect(secA.rows[3][1]?.value?.toString(), contains('Calibrate Thermal Sensor Array'));
+      expect(secA.rows[3][7]?.value?.toString(), contains('New subtask added for past meeting task'));
     });
 
     test('Master Task Ledger Excel generation contains all filtered tasks', () async {

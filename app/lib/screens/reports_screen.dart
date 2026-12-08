@@ -449,9 +449,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
               onTap: () async {
                 Navigator.of(ctx).pop();
                 try {
+                  final appState = context.read<AppState>();
+                  final expandedPeriod = appState.expandMainTasksWithSubtasks(periodTasks);
                   final path = await ExportService.exportReportToExcel(
                     months: months,
-                    periodTasks: periodTasks,
+                    periodTasks: expandedPeriod,
+                    allTasks: appState.tasks,
                     longPendingTasks: longPendingTasks,
                     members: members,
                     completionRate: completionRate,
@@ -482,13 +485,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
               onTap: () async {
                 Navigator.of(ctx).pop();
                 try {
+                  final appState = context.read<AppState>();
+                  final expandedPeriod = appState.expandMainTasksWithSubtasks(periodTasks);
                   await ExportService.exportReportToPdf(
                     months: months,
-                    periodTasks: periodTasks,
+                    periodTasks: expandedPeriod,
+                    allTasks: appState.tasks,
                     longPendingTasks: longPendingTasks,
                     members: members,
                     completionRate: completionRate,
-                    settings: context.read<AppState>().settings,
+                    settings: appState.settings,
                   );
                 } catch (e) {
                   if (context.mounted) {

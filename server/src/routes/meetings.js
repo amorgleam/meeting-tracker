@@ -137,6 +137,142 @@ router.delete('/last', verifyToken, requireRole(['ADMIN']), async (req, res) => 
   }
 });
 
+// GET /api/v1/meetings/deleted-last - Admin Only: Check most recently deleted meeting available for Undo
+router.get('/deleted-last', verifyToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    let target = null;
+    if (db.isInMemoryFallback()) {
+      const candidates = Array.from(db.memoryStore.meetings.values())
+        .filter(m => m.is_deleted && m.device_id !== 'SERVER_RESET')
+        .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+      target = candidates[0] || null;
+    } else {
+      const findRes = await db.query(
+        `SELECT * FROM meetings
+          WHERE is_deleted = TRUE AND COALESCE(device_id, '') != 'SERVER_RESET'
+          ORDER BY updated_at DESC
+          LIMIT 1;`
+      );
+      target = findRes.rows[0] || null;
+    }
+    res.json({ deleted_meeting: target });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  }
+});
+
+// POST /api/v1/meetings/undo-last - Admin Only: Restore the last deleted meeting and its tasks/logs
+router.post('/undo-last', verifyToken, requireRole(['ADMIN']), async (req, res) => {
+  const now = new Date().toISOString();
+  const deviceId = req.headers['x-device-id'] || 'SERVER_ADMIN';
+  try {
+    let target = null;
+
+    if (db.isInMemoryFallback()) {
+      const candidates = Array.from(db.memoryStore.meetings.values())
+        .filter(m => m.is_deleted && m.device_id !== 'SERVER_RESET')
+        .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+      target = candidates[0] || null;
+
+      if (!target) {
+        return res.status(404).json({ error: 'Not Found', message: 'No deleted meeting available to restore.' });
+      }
+
+      const restoredMeeting = {
+        ...target,
+        is_deleted: false,
+        updated_at: now,
+        version: (target.version || 1) + 1,
+        device_id: deviceId,
+      };
+      db.memoryStore.meetings.set(target.id, restoredMeeting);
+      target = restoredMeeting;
+
+      for (const [tid, t] of db.memoryStore.tasks.entries()) {
+        if (t.meeting_id === target.id && t.is_deleted) {
+          db.memoryStore.tasks.set(tid, {
+            ...t,
+            is_deleted: false,
+            updated_at: now,
+            version: (t.version || 1) + 1,
+            device_id: deviceId,
+          });
+        }
+      }
+
+      for (const [aid, a] of db.memoryStore.activity_logs.entries()) {
+        if (a.meeting_id === target.id && a.is_deleted) {
+          db.memoryStore.activity_logs.set(aid, {
+            ...a,
+            is_deleted: false,
+            updated_at: now,
+            version: (a.version || 1) + 1,
+            device_id: deviceId,
+          });
+        }
+      }
+    } else {
+      const findRes = await db.query(
+        `SELECT * FROM meetings
+          WHERE is_deleted = TRUE AND COALESCE(device_id, '') != 'SERVER_RESET'
+          ORDER BY updated_at DESC
+          LIMIT 1;`
+      );
+      target = findRes.rows[0] || null;
+      if (!target) {
+        return res.status(404).json({ error: 'Not Found', message: 'No deleted meeting available to restore.' });
+      }
+
+      await db.query(
+        `UPDATE activity_logs
+            SET is_deleted = FALSE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE meeting_id = $1 AND is_deleted = TRUE;`,
+        [target.id, deviceId]
+      );
+      await db.query(
+        `UPDATE tasks
+            SET is_deleted = FALSE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE meeting_id = $1 AND is_deleted = TRUE;`,
+        [target.id, deviceId]
+      );
+      const updRes = await db.query(
+        `UPDATE meetings
+            SET is_deleted = FALSE, updated_at = CURRENT_TIMESTAMP, version = version + 1, device_id = $2
+          WHERE id = $1
+          RETURNING *;`,
+        [target.id, deviceId]
+      );
+      target = updRes.rows[0] || { ...target, is_deleted: false, updated_at: now };
+    }
+
+    await recordAccountActivity({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      actionType: 'MEETING_RESTORED',
+      targetInfo: target.title || target.id,
+      details: `Admin restored deleted meeting "${target.title || target.id}".`,
+      deviceId,
+      platform: req.headers['x-device-platform'] || '',
+      req,
+    });
+
+    broadcast('entity_updated', {
+      entity_type: 'meeting',
+      payload: target,
+    });
+
+    res.json({
+      status: 'ok',
+      restored_meeting: target,
+      restored_at: now,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  }
+});
+
 // GET /api/v1/meetings/:id - Meeting details with tasks and activity log
 router.get('/:id', async (req, res) => {
   const { id } = req.params;

@@ -298,6 +298,17 @@ class LocalDbBackendIo implements LocalDbBackend {
     _db!.execute("DELETE FROM sync_metadata WHERE key = 'last_sync_token';");
   }
 
+  @override
+  void purgePastAuditBefore(String isoCutoff) {
+    if (_db == null) return;
+    _db!.execute('DELETE FROM activity_logs WHERE timestamp < ?;', [isoCutoff]);
+    _db!.execute(
+      'DELETE FROM tasks WHERE created_at < ? AND meeting_id IN (SELECT id FROM meetings WHERE created_at < ? AND meeting_date < ?);',
+      [isoCutoff, isoCutoff, isoCutoff],
+    );
+    _db!.execute('DELETE FROM meetings WHERE created_at < ? AND meeting_date < ?;', [isoCutoff, isoCutoff]);
+  }
+
   void _enqueueOutbox(String entityType, String entityId, String op, Map<String, dynamic> payload) {
     if (_db == null) return;
     final now = DateTime.now().toIso8601String();

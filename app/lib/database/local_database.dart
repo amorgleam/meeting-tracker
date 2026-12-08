@@ -113,6 +113,11 @@ class LocalDatabase {
     _backend.clearDocketKeepMembers();
   }
 
+  void purgePastAuditBefore(String isoCutoff) {
+    if (!_isReady) return;
+    _backend.purgePastAuditBefore(isoCutoff);
+  }
+
   String getOrCreateDeviceId() {
     if (!_isReady) return 'local-device';
     final existing = _backend.getMetadata('unique_device_id');

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../models/task_model.dart';
@@ -16,6 +17,9 @@ class AppState extends ChangeNotifier {
   static const _uuid = Uuid();
 
   Meeting? _activeMeeting;
+  Meeting? _lastDeletedMeeting;
+  List<TaskItem> _lastDeletedTasks = [];
+  List<ActivityLog> _lastDeletedLogs = [];
   final List<Meeting> _meetings = [];
   final List<TaskItem> _tasks = [];
   final List<Member> _members = [];
@@ -33,6 +37,8 @@ class AppState extends ChangeNotifier {
 
   // Getters
   Meeting? get activeMeeting => _activeMeeting;
+  Meeting? get lastDeletedMeeting => _lastDeletedMeeting;
+  bool get canUndoDeleteLastMeeting => _lastDeletedMeeting != null;
   Meeting? get lastMeeting {
     if (_meetings.isEmpty) return null;
     final sorted = [..._meetings]
@@ -109,6 +115,12 @@ class AppState extends ChangeNotifier {
         _activeMeeting = null;
       }
 
+      // One-time purge of past audit records prior to 2026-12-08 while keeping 2026-12-08+ meetings/tasks
+      if (LocalDatabase.instance.getMetadata('remove_past_audit_before_2026_12_08') != '1') {
+        LocalDatabase.instance.purgePastAuditBefore('2026-12-08T00:00:00.000Z');
+        LocalDatabase.instance.setMetadata('remove_past_audit_before_2026_12_08', '1');
+      }
+
       final persistentDeviceId = LocalDatabase.instance.getOrCreateDeviceId();
       final savedSettings = LocalDatabase.instance.loadSettings();
       if (savedSettings != null) {
@@ -170,8 +182,14 @@ class AppState extends ChangeNotifier {
 
       final savedAccountActivities = LocalDatabase.instance.loadAccountActivities();
       if (savedAccountActivities.isNotEmpty) {
-        _accountActivities = savedAccountActivities;
+        final cutoff = DateTime.utc(2026, 12, 8);
+        _accountActivities = savedAccountActivities.where((a) => !a.timestamp.toUtc().isBefore(cutoff)).toList();
+        if (_accountActivities.length != savedAccountActivities.length) {
+          LocalDatabase.instance.saveAccountActivities(_accountActivities);
+        }
       }
+
+      _loadSavedDeletedMeetingBundle();
 
       _configureSyncService();
       SyncService.instance.startPeriodicSync();
@@ -619,6 +637,11 @@ class AppState extends ChangeNotifier {
     final removedTasks = _tasks.where((t) => t.meetingId == target.id).toList();
     final removedLogs = _activityLogs.where((a) => a.meetingId == target.id).toList();
 
+    _lastDeletedMeeting = target;
+    _lastDeletedTasks = removedTasks;
+    _lastDeletedLogs = removedLogs;
+    _saveDeletedMeetingBundle();
+
     _meetings.removeWhere((m) => m.id == target.id);
     _tasks.removeWhere((t) => t.meetingId == target.id);
     _activityLogs.removeWhere((a) => a.meetingId == target.id);
@@ -655,6 +678,134 @@ class AppState extends ChangeNotifier {
     );
 
     final err = await SyncService.instance.deleteLastMeetingOnServer();
+    notifyListeners();
+    return err;
+  }
+
+  void _saveDeletedMeetingBundle() {
+    if (!LocalDatabase.instance.isReady) return;
+    if (_lastDeletedMeeting == null) {
+      LocalDatabase.instance.setMetadata('last_deleted_meeting_bundle', '');
+      return;
+    }
+    final payload = jsonEncode({
+      'meeting': _lastDeletedMeeting!.toJson(),
+      'tasks': _lastDeletedTasks.map((t) => t.toJson()).toList(),
+      'logs': _lastDeletedLogs.map((l) => l.toJson()).toList(),
+    });
+    LocalDatabase.instance.setMetadata('last_deleted_meeting_bundle', payload);
+  }
+
+  void _loadSavedDeletedMeetingBundle() {
+    if (!LocalDatabase.instance.isReady) return;
+    final raw = LocalDatabase.instance.getMetadata('last_deleted_meeting_bundle');
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      if (data['meeting'] != null) {
+        final m = Meeting.fromJson(Map<String, dynamic>.from(data['meeting'] as Map));
+        if (!_meetings.any((existing) => existing.id == m.id)) {
+          _lastDeletedMeeting = m;
+          _lastDeletedTasks = ((data['tasks'] as List?) ?? [])
+              .map((e) => TaskItem.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList();
+          _lastDeletedLogs = ((data['logs'] as List?) ?? [])
+              .map((e) => ActivityLog.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList();
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> refreshLastDeletedMeeting() async {
+    if (!isAdmin) return;
+    final remoteDeleted = await SyncService.instance.fetchLastDeletedMeeting();
+    if (remoteDeleted != null && !_meetings.any((m) => m.id == remoteDeleted.id)) {
+      if (_lastDeletedMeeting?.id != remoteDeleted.id) {
+        _lastDeletedMeeting = remoteDeleted;
+        _lastDeletedTasks = [];
+        _lastDeletedLogs = [];
+      }
+      notifyListeners();
+    } else if (remoteDeleted == null && _authToken != null && _lastDeletedTasks.isEmpty) {
+      _lastDeletedMeeting = null;
+      notifyListeners();
+    }
+  }
+
+  /// Admin Only: Undo / restore the last deleted meeting and its tasks & logs
+  Future<String?> undoDeleteLastMeeting() async {
+    if (!isAdmin) {
+      return 'Unauthorized: Only the Admin account can restore a deleted meeting.';
+    }
+    if (_lastDeletedMeeting == null && _authToken == null) {
+      return 'No deleted meeting available to restore.';
+    }
+
+    final now = DateTime.now();
+    final enqueueOffline = _authToken == null;
+    final localTarget = _lastDeletedMeeting;
+
+    if (localTarget != null) {
+      final restoredMeet = localTarget.copyWith(
+        isDeleted: false,
+        updatedAt: now,
+        version: localTarget.version + 1,
+        deviceId: _settings.deviceId,
+      );
+      if (!_meetings.any((m) => m.id == restoredMeet.id)) {
+        _meetings.insert(0, restoredMeet);
+      }
+      if (restoredMeet.status == 'In Progress' && _activeMeeting == null) {
+        _activeMeeting = restoredMeet;
+      }
+
+      final restoredTasks = _lastDeletedTasks
+          .map((t) => t.copyWith(isDeleted: false, updatedAt: now, version: t.version + 1, deviceId: _settings.deviceId))
+          .toList();
+      for (final rt in restoredTasks) {
+        if (!_tasks.any((t) => t.id == rt.id)) {
+          _tasks.add(rt);
+        }
+      }
+
+      final restoredLogs = _lastDeletedLogs
+          .map((l) => l.copyWith(isDeleted: false, updatedAt: now, version: l.version + 1, deviceId: _settings.deviceId))
+          .toList();
+      for (final rl in restoredLogs) {
+        if (!_activityLogs.any((a) => a.id == rl.id)) {
+          _activityLogs.insert(0, rl);
+        }
+      }
+
+      if (LocalDatabase.instance.isReady) {
+        LocalDatabase.instance.insertMeeting(restoredMeet, enqueueOutbox: enqueueOffline);
+        for (final rt in restoredTasks) {
+          LocalDatabase.instance.insertTask(rt, enqueueOutbox: enqueueOffline);
+        }
+        for (final rl in restoredLogs) {
+          LocalDatabase.instance.insertActivityLog(rl, enqueueOutbox: enqueueOffline);
+        }
+      }
+    }
+
+    String? err;
+    if (_authToken != null) {
+      err = await SyncService.instance.undoDeleteLastMeetingOnServer();
+      await SyncService.instance.sync();
+    }
+
+    _recordLocalAccountActivity(
+      actionType: 'MEETING_RESTORED',
+      targetInfo: localTarget?.title ?? 'Last Meeting',
+      details: 'Admin restored last deleted meeting "${localTarget?.title ?? 'Last Meeting'}".',
+    );
+
+    _lastDeletedMeeting = null;
+    _lastDeletedTasks = [];
+    _lastDeletedLogs = [];
+    _saveDeletedMeetingBundle();
+    await refreshLastDeletedMeeting();
     notifyListeners();
     return err;
   }
@@ -965,13 +1116,13 @@ class AppState extends ChangeNotifier {
 
         _logActivity(
           taskId: task.id,
-          taskTitle: task.title,
+          taskTitle: getTaskDisplayHierarchyTitle(updatedTask),
           oldState: task.status,
           newState: 'Completed',
           note: 'Completed by override: $overrideReason',
           isOverride: true,
           overrideReason: overrideReason.trim(),
-          meetingId: _activeMeeting?.id,
+          meetingId: _activeMeeting?.id ?? task.meetingId,
         );
 
         notifyListeners();
@@ -993,15 +1144,65 @@ class AppState extends ChangeNotifier {
 
     _logActivity(
       taskId: task.id,
-      taskTitle: task.title,
+      taskTitle: getTaskDisplayHierarchyTitle(updatedTask),
       oldState: task.status,
       newState: newStatus,
       note: 'State updated to $newStatus',
-      meetingId: _activeMeeting?.id,
+      meetingId: _activeMeeting?.id ?? task.meetingId,
     );
 
     notifyListeners();
     return const CompletionRuleValidationResult(isAllowed: true);
+  }
+
+  String _formatDeadlineLabel(DateTime? d) {
+    if (d == null) return 'None';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Full edit for Main Task or Subtask: Title, Description, Assigned Persons, Deadline, and Notes
+  void editTask({
+    required String taskId,
+    required String title,
+    String? description,
+    required List<String> assignedMemberIds,
+    DateTime? deadline,
+    required String note,
+  }) {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+
+    final oldTask = _tasks[idx];
+    final oldDeadlineStr = _formatDeadlineLabel(oldTask.deadline);
+    final newDeadlineStr = _formatDeadlineLabel(deadline);
+
+    final updated = oldTask.copyWith(
+      title: title.trim().isEmpty ? oldTask.title : title.trim(),
+      description: description != null ? description.trim() : oldTask.description,
+      assignedMemberIds: assignedMemberIds,
+      deadline: deadline,
+      clearDeadline: deadline == null,
+      note: note.trim(),
+      updatedAt: DateTime.now(),
+      version: oldTask.version + 1,
+      deviceId: _settings.deviceId,
+    );
+
+    _tasks[idx] = updated;
+    _persistTask(updated);
+
+    if (oldDeadlineStr != newDeadlineStr) {
+      _logActivity(
+        taskId: taskId,
+        taskTitle: getTaskDisplayHierarchyTitle(updated),
+        oldState: 'DEADLINE',
+        newState: newDeadlineStr,
+        note: 'Deadline changed from $oldDeadlineStr to $newDeadlineStr',
+        meetingId: _activeMeeting?.id ?? updated.meetingId,
+      );
+    }
+
+    notifyListeners();
   }
 
   void updateTaskNote(String taskId, String note) {
@@ -1014,14 +1215,6 @@ class AppState extends ChangeNotifier {
         deviceId: _settings.deviceId,
       );
       _persistTask(_tasks[idx]);
-      _logActivity(
-        taskId: taskId,
-        taskTitle: _tasks[idx].title,
-        oldState: _tasks[idx].status,
-        newState: _tasks[idx].status,
-        note: 'Note updated: $note',
-        meetingId: _activeMeeting?.id,
-      );
       notifyListeners();
     }
   }
@@ -1030,6 +1223,10 @@ class AppState extends ChangeNotifier {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
       final task = _tasks[idx];
+      final oldDeadlineStr = _formatDeadlineLabel(task.deadline);
+      final newDeadlineStr = _formatDeadlineLabel(newDeadline);
+      if (oldDeadlineStr == newDeadlineStr) return;
+
       _tasks[idx] = task.copyWith(
         deadline: newDeadline,
         clearDeadline: newDeadline == null,
@@ -1039,17 +1236,13 @@ class AppState extends ChangeNotifier {
       );
       _persistTask(_tasks[idx]);
 
-      final deadlineStr = newDeadline != null
-          ? '${newDeadline.year}-${newDeadline.month.toString().padLeft(2, '0')}-${newDeadline.day.toString().padLeft(2, '0')}'
-          : 'Cleared';
-
       _logActivity(
         taskId: taskId,
-        taskTitle: task.title,
-        oldState: task.status,
-        newState: task.status,
-        note: 'Deadline adjusted to: $deadlineStr',
-        meetingId: _activeMeeting?.id,
+        taskTitle: getTaskDisplayHierarchyTitle(_tasks[idx]),
+        oldState: 'DEADLINE',
+        newState: newDeadlineStr,
+        note: 'Deadline changed from $oldDeadlineStr to $newDeadlineStr',
+        meetingId: _activeMeeting?.id ?? task.meetingId,
       );
       notifyListeners();
     }
@@ -1182,6 +1375,25 @@ class AppState extends ChangeNotifier {
   }
 
   // --- Subtask & Query Helpers ---
+  TaskItem? getParentMainTask(TaskItem task) {
+    if (task.parentTaskId == null) return null;
+    try {
+      return _tasks.firstWhere((t) => t.id == task.parentTaskId && !t.isDeleted);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String getTaskDisplayHierarchyTitle(TaskItem task) {
+    if (task.isSubtask) {
+      final parent = getParentMainTask(task);
+      if (parent != null) {
+        return '${parent.title} > ${task.title}';
+      }
+    }
+    return task.title;
+  }
+
   List<TaskItem> getSubtasks(String parentTaskId) {
     return _tasks.where((t) => t.parentTaskId == parentTaskId && !t.isDeleted).toList();
   }
@@ -1190,24 +1402,76 @@ class AppState extends ChangeNotifier {
     return _tasks.where((t) => t.isMainTask && !t.isDeleted).toList();
   }
 
+  /// Expands a list of main tasks so each main task is immediately followed by all its subtasks
+  List<TaskItem> expandMainTasksWithSubtasks(List<TaskItem> mainTasks) {
+    final List<TaskItem> expanded = [];
+    for (final main in mainTasks) {
+      expanded.add(main);
+      expanded.addAll(getSubtasks(main.id));
+    }
+    return expanded;
+  }
+
+  /// Subtasks newly added in [targetMeeting] under a Main Task that originated in a PAST meeting
+  List<TaskItem> getOrphanNewSubtasksForPastTasks({Meeting? targetMeeting}) {
+    final refMeeting = targetMeeting ?? _activeMeeting;
+    if (refMeeting == null) return [];
+
+    return _tasks.where((t) {
+      if (!t.isSubtask || t.isDeleted) return false;
+      if (t.meetingId != refMeeting.id) return false;
+      final parent = getParentMainTask(t);
+      if (parent == null) return false;
+      return parent.meetingId != refMeeting.id;
+    }).toList();
+  }
+
   /// Carry-Forward tasks for active meeting (or a specific meeting):
-  /// All Pending and In Progress tasks from past meetings (marked "carried from <date>")
-  /// Plus any past tasks whose status was modified during this session.
+  /// All Pending and In Progress tasks from prior meetings (marked "carried from <date>")
+  /// Plus any prior tasks modified or given new subtasks during this session.
   List<TaskItem> getCarriedForwardTasks({Meeting? targetMeeting}) {
     final refMeeting = targetMeeting ?? _activeMeeting;
     if (refMeeting == null) return [];
+
+    final refMeetingEndOfDay = DateTime(
+      refMeeting.meetingDate.year,
+      refMeeting.meetingDate.month,
+      refMeeting.meetingDate.day,
+      23,
+      59,
+      59,
+      999,
+    );
 
     return _tasks.where((t) {
       if (!t.isMainTask || t.isDeleted) return false;
       // Must not be a task originated in this meeting
       if (t.meetingId == refMeeting.id) return false;
-      
-      final wasModifiedInThisMeeting = _activityLogs.any(
-        (l) => l.meetingId == refMeeting.id && (l.taskId == t.id || getSubtasks(t.id).any((s) => s.id == l.taskId)),
-      );
 
-      // Must be Pending or In Progress, or have work done in this session
-      if (t.status != 'Pending' && t.status != 'In Progress' && !wasModifiedInThisMeeting) {
+      final subs = getSubtasks(t.id);
+      final hasNewSubtaskInThisMeeting = subs.any((s) => s.meetingId == refMeeting.id);
+      final wasModifiedInThisMeeting = hasNewSubtaskInThisMeeting ||
+          _activityLogs.any(
+            (l) => !l.isDeleted && l.meetingId == refMeeting.id && (l.taskId == t.id || subs.any((s) => s.id == l.taskId)),
+          );
+
+      // Do not carry forward tasks that were created in a FUTURE meeting after refMeeting
+      if (!wasModifiedInThisMeeting) {
+        if (t.originMeetingDate.isAfter(refMeetingEndOfDay) && t.createdAt.isAfter(refMeeting.createdAt)) {
+          return false;
+        }
+        if (t.createdAt.isAfter(refMeeting.createdAt) && targetMeeting != null && _activeMeeting?.id != refMeeting.id) {
+          final originMeet = _meetings.where((m) => m.id == t.meetingId).firstOrNull;
+          if (originMeet != null && originMeet.createdAt.isAfter(refMeeting.createdAt)) {
+            return false;
+          }
+        }
+      }
+
+      final hasOpenSubtask = subs.any((s) => s.status == 'Pending' || s.status == 'In Progress');
+
+      // Must be Pending or In Progress (or have an open subtask), or have work done in this session
+      if (t.status != 'Pending' && t.status != 'In Progress' && !hasOpenSubtask && !wasModifiedInThisMeeting) {
         return false;
       }
       return true;
@@ -1230,7 +1494,7 @@ class AppState extends ChangeNotifier {
   List<TaskItem> getAllMeetingTasks({Meeting? targetMeeting}) {
     final newTasks = getNewTasksForMeeting(targetMeeting: targetMeeting);
     final carriedTasks = getCarriedForwardTasks(targetMeeting: targetMeeting);
-    
+
     // Combine without duplicates
     final Set<String> seenIds = {};
     final List<TaskItem> combined = [];
@@ -1242,9 +1506,36 @@ class AppState extends ChangeNotifier {
     return combined;
   }
 
-  /// Work done in a meeting (Activity Log of state changes)
+  static bool isDeadlineChangeLog(ActivityLog l) {
+    return l.oldState == 'DEADLINE' ||
+        l.note.startsWith('Deadline adjusted to:') ||
+        l.note.startsWith('Deadline changed');
+  }
+
+  /// Strictly actual State Transfers in a meeting (excludes NEW creation, note edits, and deadline changes)
+  List<ActivityLog> getStateTransfersForMeeting(String meetingId) {
+    return _activityLogs
+        .where(
+          (l) =>
+              !l.isDeleted &&
+              l.meetingId == meetingId &&
+              l.oldState != 'NEW' &&
+              !isDeadlineChangeLog(l) &&
+              l.oldState != l.newState,
+        )
+        .toList();
+  }
+
+  /// Alias preserved for backward compatibility: returns strictly State Transfers
   List<ActivityLog> getWorkDoneForMeeting(String meetingId) {
-    return _activityLogs.where((l) => l.meetingId == meetingId && l.oldState != 'NEW').toList();
+    return getStateTransfersForMeeting(meetingId);
+  }
+
+  /// Separate Deadline Changes logged during a meeting
+  List<ActivityLog> getDeadlineChangesForMeeting(String meetingId) {
+    return _activityLogs
+        .where((l) => !l.isDeleted && l.meetingId == meetingId && isDeadlineChangeLog(l))
+        .toList();
   }
 
   // Filtered Lists for Separate Views

@@ -97,8 +97,10 @@ class PastMeetingsScreen extends StatelessWidget {
                       final isCurrentActive = appState.activeMeeting?.id == meeting.id;
                       final isLastMeeting = appState.lastMeeting?.id == meeting.id;
                       final newTasks = appState.getNewTasksForMeeting(targetMeeting: meeting);
+                      final newSubtasksForPast = appState.getOrphanNewSubtasksForPastTasks(targetMeeting: meeting);
                       final carriedTasks = appState.getCarriedForwardTasks(targetMeeting: meeting);
-                      final workDoneLogs = appState.getWorkDoneForMeeting(meeting.id);
+                      final workDoneLogs = appState.getStateTransfersForMeeting(meeting.id);
+                      final deadlineLogs = appState.getDeadlineChangesForMeeting(meeting.id);
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -149,8 +151,12 @@ class PastMeetingsScreen extends StatelessWidget {
                                   runSpacing: 6,
                                   children: [
                                     _badge('${newTasks.length} New Tasks', InstitutionalTheme.primaryNavy),
+                                    if (newSubtasksForPast.isNotEmpty)
+                                      _badge('${newSubtasksForPast.length} Past-Task Subtasks', const Color(0xFFB45309)),
                                     _badge('${carriedTasks.length} Carried Tasks', InstitutionalTheme.goldDark),
-                                    _badge('${workDoneLogs.length} Actions Logged', const Color(0xFF0F766E)),
+                                    _badge('${workDoneLogs.length} State Transfers', const Color(0xFF0F766E)),
+                                    if (deadlineLogs.isNotEmpty)
+                                      _badge('${deadlineLogs.length} Deadline Changes', const Color(0xFF92400E)),
                                   ],
                                 ),
                               ],

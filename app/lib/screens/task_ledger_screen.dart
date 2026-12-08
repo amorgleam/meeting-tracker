@@ -7,6 +7,7 @@ import '../models/task_model.dart';
 import '../models/member_model.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/note_dialog.dart';
+import '../widgets/edit_task_dialog.dart';
 import '../widgets/blocked_dialog.dart';
 import '../widgets/override_dialog.dart';
 import '../widgets/deadline_badge.dart';
@@ -371,6 +372,14 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                     ),
                                     InkWell(
+                                      onTap: () => showEditTaskDialog(context, appState, task),
+                                      child: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                        color: InstitutionalTheme.primaryNavy,
+                                      ),
+                                    ),
+                                    InkWell(
                                       onTap: () {
                                         showDialog(
                                           context: context,
@@ -427,27 +436,53 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                   if (subtasks.isEmpty)
                                     const Text('No subtasks attached to this docket entry.', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic))
                                   else
-                                    ...subtasks.map((sub) => Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.arrow_right, size: 18, color: InstitutionalTheme.primaryNavy),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(sub.title, style: const TextStyle(fontSize: 12.5)),
-                                                    if (sub.deadline != null) ...[
-                                                      const SizedBox(height: 2),
-                                                      DeadlineBadge(task: sub, showInitiateDate: false),
-                                                    ],
+                                    ...subtasks.map((sub) {
+                                      final subAssignees = appState.getMembers(sub.assignedMemberIds);
+                                      return Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 4),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.arrow_right, size: 18, color: InstitutionalTheme.primaryNavy),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '${task.title}  ↳  ${sub.title}',
+                                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                                  ),
+                                                  Text(
+                                                    subAssignees.isNotEmpty
+                                                        ? 'Assigned: ${subAssignees.map((m) => m.name).join(", ")}'
+                                                        : 'Assigned: Unassigned',
+                                                    style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted),
+                                                  ),
+                                                  if (sub.note.isNotEmpty)
+                                                    Text(
+                                                      'Note: ${sub.note}',
+                                                      style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
+                                                    ),
+                                                  if (sub.deadline != null) ...[
+                                                    const SizedBox(height: 2),
+                                                    DeadlineBadge(task: sub, showInitiateDate: false),
                                                   ],
-                                                ),
+                                                ],
                                               ),
-                                              StatusChip(status: sub.status, isCompact: true),
-                                            ],
-                                          ),
-                                        )),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Edit Subtask Details',
+                                              icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
+                                              onPressed: () => showEditTaskDialog(context, appState, sub),
+                                            ),
+                                            StatusChip(
+                                              status: sub.status,
+                                              isCompact: true,
+                                              onTap: () => _showStatusChangeMenu(context, appState, sub),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
                                 ],
                               ),
                             ),
@@ -602,8 +637,11 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
               onTap: () async {
                 Navigator.of(ctx).pop();
                 try {
+                  final appState = context.read<AppState>();
+                  final expanded = appState.expandMainTasksWithSubtasks(tasks);
                   final path = await ExportService.exportTaskLedgerToExcel(
-                    tasks: tasks,
+                    tasks: expanded,
+                    allTasks: appState.tasks,
                     members: members,
                     filterName: widget.title,
                   );
@@ -633,11 +671,14 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
               onTap: () async {
                 Navigator.of(ctx).pop();
                 try {
+                  final appState = context.read<AppState>();
+                  final expanded = appState.expandMainTasksWithSubtasks(tasks);
                   await ExportService.exportTaskLedgerToPdf(
-                    tasks: tasks,
+                    tasks: expanded,
+                    allTasks: appState.tasks,
                     members: members,
                     filterName: widget.title,
-                    settings: context.read<AppState>().settings,
+                    settings: appState.settings,
                   );
                 } catch (e) {
                   if (context.mounted) {

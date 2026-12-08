@@ -14,13 +14,210 @@ import '../models/task_model.dart';
 import '../models/member_model.dart';
 import '../models/activity_log_model.dart';
 import '../models/app_settings_model.dart';
+import '../state/app_state.dart';
+
+class _ExportRowSpec {
+  final TaskItem task;
+  final String mainTaskTitle;
+  final String subtaskTitle;
+  final bool isMainRow;
+  final bool isNewSubtaskForPastMainTask;
+  final String formattedNote;
+
+  const _ExportRowSpec({
+    required this.task,
+    required this.mainTaskTitle,
+    required this.subtaskTitle,
+    required this.isMainRow,
+    this.isNewSubtaskForPastMainTask = false,
+    required this.formattedNote,
+  });
+}
 
 class ExportService {
   static final DateFormat _dateFormat = DateFormat('yyyy-MM-dd HH:mm');
   static final DateFormat _dateOnlyFormat = DateFormat('yyyy-MM-dd');
 
-  /// Helper to safely truncate or keep string ID
   static String _safeId(String id, [int maxLen = 8]) => id.length <= maxLen ? id : id.substring(0, maxLen);
+
+  static String _formatAssignees(List<String> ids, List<Member> members) {
+    final names = ids
+        .map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id)
+        .where((n) => n.trim().isNotEmpty)
+        .toList();
+    return names.isNotEmpty ? names.join(', ') : 'Unassigned';
+  }
+
+  static String _formatDeadlineStatus(TaskItem task) {
+    if (task.deadline == null) return 'No Deadline';
+    if (task.isOverdue) return 'OVERDUE (${-task.daysUntilDeadline!}d)';
+    if (task.isDueToday) return 'DUE TODAY';
+    return 'Due in ${task.daysUntilDeadline}d';
+  }
+
+  static (String, String) _splitHierarchyTitle(ActivityLog log, List<TaskItem> allTasks) {
+    final matched = allTasks.where((t) => t.id == log.taskId).firstOrNull;
+    if (matched != null) {
+      if (matched.isMainTask) {
+        return (matched.title, '— (Main Task)');
+      } else {
+        final parent = allTasks.where((p) => p.id == matched.parentTaskId).firstOrNull;
+        return (parent?.title ?? 'Main Task', matched.title);
+      }
+    }
+    if (log.taskTitle.contains(' > ')) {
+      final parts = log.taskTitle.split(' > ');
+      return (parts.first.trim(), parts.sublist(1).join(' > ').trim());
+    }
+    return (log.taskTitle, '— (Main Task)');
+  }
+
+  /// Organizes any list of tasks so every Main Task is immediately followed by its Subtasks,
+  /// and resolves Main Task & Subtask column labels cleanly.
+  static List<_ExportRowSpec> _buildOrderedHierarchyRows(
+    List<TaskItem> sourceTasks,
+    List<TaskItem> allTasksPool,
+  ) {
+    final pool = <String, TaskItem>{
+      for (final t in allTasksPool) t.id: t,
+      for (final t in sourceTasks) t.id: t,
+    };
+
+    final mainTasks = sourceTasks.where((t) => t.isMainTask && !t.isDeleted).toList();
+    final explicitSubIds = sourceTasks.where((t) => t.isSubtask && !t.isDeleted).map((t) => t.id).toSet();
+    final includedIds = <String>{};
+    final rows = <_ExportRowSpec>[];
+
+    for (final main in mainTasks) {
+      if (!includedIds.add(main.id)) continue;
+      final mainNote = main.isOverridden && (main.overrideReason?.isNotEmpty ?? false)
+          ? '${main.note}${main.note.isNotEmpty ? " " : ""}[Override: ${main.overrideReason}]'
+          : main.note;
+      rows.add(
+        _ExportRowSpec(
+          task: main,
+          mainTaskTitle: main.title,
+          subtaskTitle: '— (Main Task)',
+          isMainRow: true,
+          formattedNote: mainNote,
+        ),
+      );
+
+      final subs = pool.values
+          .where((s) => !s.isDeleted && s.parentTaskId == main.id)
+          .toList()
+        ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+      for (final sub in subs) {
+        if (!includedIds.add(sub.id)) continue;
+        rows.add(
+          _ExportRowSpec(
+            task: sub,
+            mainTaskTitle: main.title,
+            subtaskTitle: '↳ ${sub.title}',
+            isMainRow: false,
+            formattedNote: sub.note,
+          ),
+        );
+      }
+    }
+
+    // Include any standalone subtasks passed in sourceTasks whose parent wasn't in mainTasks
+    for (final sub in sourceTasks.where((t) => t.isSubtask && !t.isDeleted && explicitSubIds.contains(t.id))) {
+      if (!includedIds.add(sub.id)) continue;
+      final parent = sub.parentTaskId != null ? pool[sub.parentTaskId!] : null;
+      rows.add(
+        _ExportRowSpec(
+          task: sub,
+          mainTaskTitle: parent?.title ?? 'Parent Main Task',
+          subtaskTitle: '↳ ${sub.title}',
+          isMainRow: false,
+          formattedNote: sub.note,
+        ),
+      );
+    }
+
+    return rows;
+  }
+
+  /// Builds Section A rows: New Main Tasks (+ their subtasks) PLUS highlighted Past-Task New Subtasks
+  static List<_ExportRowSpec> _buildSectionANewRows({
+    required Meeting meeting,
+    required List<TaskItem> newTasks,
+    required List<TaskItem> newSubtasksForPastTasks,
+    required List<TaskItem> allTasksPool,
+  }) {
+    final pool = <String, TaskItem>{
+      for (final t in allTasksPool) t.id: t,
+      for (final t in newTasks) t.id: t,
+      for (final t in newSubtasksForPastTasks) t.id: t,
+    };
+
+    final rows = <_ExportRowSpec>[];
+    final seenIds = <String>{};
+
+    final newMains = newTasks.where((t) => t.isMainTask && !t.isDeleted).toList();
+    for (final main in newMains) {
+      if (!seenIds.add(main.id)) continue;
+      rows.add(
+        _ExportRowSpec(
+          task: main,
+          mainTaskTitle: main.title,
+          subtaskTitle: '— (Main Task)',
+          isMainRow: true,
+          formattedNote: main.note,
+        ),
+      );
+      final subs = pool.values
+          .where((s) => !s.isDeleted && s.parentTaskId == main.id)
+          .toList()
+        ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      for (final sub in subs) {
+        if (!seenIds.add(sub.id)) continue;
+        rows.add(
+          _ExportRowSpec(
+            task: sub,
+            mainTaskTitle: main.title,
+            subtaskTitle: '↳ ${sub.title}',
+            isMainRow: false,
+            formattedNote: sub.note,
+          ),
+        );
+      }
+    }
+
+    // Subtasks added during this meeting under a PAST meeting's Main Task (distinct color & note!)
+    final orphanSubs = [
+      ...newSubtasksForPastTasks,
+      ...newTasks.where((t) => t.isSubtask && !t.isDeleted),
+    ];
+    for (final sub in orphanSubs) {
+      if (!seenIds.add(sub.id)) continue;
+      final parent = sub.parentTaskId != null ? pool[sub.parentTaskId!] : null;
+      final isPastParent = parent == null || parent.meetingId != meeting.id;
+      final parentTitle = parent?.title ?? 'Past Main Task';
+      final originStr = _dateOnlyFormat.format(parent?.originMeetingDate ?? sub.originMeetingDate);
+      final prefix = isPastParent
+          ? '[New subtask added for past meeting task "$parentTitle" (Origin: $originStr)]'
+          : '';
+      final fullNote = prefix.isNotEmpty
+          ? (sub.note.trim().isNotEmpty ? '$prefix — ${sub.note.trim()}' : prefix)
+          : sub.note;
+
+      rows.add(
+        _ExportRowSpec(
+          task: sub,
+          mainTaskTitle: isPastParent ? '$parentTitle (Past Session)' : parentTitle,
+          subtaskTitle: '↳ ${sub.title}',
+          isMainRow: false,
+          isNewSubtaskForPastMainTask: isPastParent,
+          formattedNote: fullNote,
+        ),
+      );
+    }
+
+    return rows;
+  }
 
   /// Helper to build customizable organization letterhead banner for PDF reports
   static pw.Widget _buildHeaderBanner({
@@ -102,21 +299,102 @@ class ExportService {
     );
   }
 
+  static pw.Widget _buildStyledPdfTable({
+    required List<String> headers,
+    required List<(List<String> cells, bool isMain, bool isPastSubHighlight)> rows,
+    required PdfColor navyColor,
+    required PdfColor creamBg,
+    required PdfColor borderCol,
+    double headerFontSize = 8.0,
+    double cellFontSize = 7.2,
+  }) {
+    final mainRowBg = PdfColor.fromHex('#EEF2F6');
+    final pastSubBg = PdfColor.fromHex('#FEF3C7'); // Distinct amber highlight for new subtask on past task
+    final pastSubText = PdfColor.fromHex('#92400E');
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: borderCol, width: 0.5),
+      children: [
+        pw.TableRow(
+          decoration: pw.BoxDecoration(color: creamBg),
+          children: headers
+              .map(
+                (h) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  child: pw.Text(
+                    h,
+                    style: pw.TextStyle(fontSize: headerFontSize, fontWeight: pw.FontWeight.bold, color: navyColor),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        ...rows.map((row) {
+          final cells = row.$1;
+          final isMain = row.$2;
+          final isPastSub = row.$3;
+          final bg = isPastSub ? pastSubBg : (isMain ? mainRowBg : PdfColors.white);
+          final txtColor = isPastSub ? pastSubText : (isMain ? navyColor : PdfColors.black);
+          return pw.TableRow(
+            decoration: pw.BoxDecoration(color: bg),
+            children: cells
+                .map(
+                  (c) => pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                    child: pw.Text(
+                      c,
+                      style: pw.TextStyle(
+                        fontSize: cellFontSize,
+                        fontWeight: (isMain || isPastSub) ? pw.FontWeight.bold : pw.FontWeight.normal,
+                        color: txtColor,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        }),
+      ],
+    );
+  }
+
   // ============================================================================
   // 1. MEETING PROCEEDINGS EXPORT (EXCEL & PDF)
-  // Mandated: Section A (New), Section B (Carried), Section C (Work Done)
+  // Sections:
+  //   A: New Tasks & Subtasks (plus Past-Task New Subtasks highlighted & noted)
+  //   B: Past Tasks Carried Forward (with all Subtasks & details)
+  //   C: State Transfers ONLY
+  //   D: Deadline Changes (Separate Section)
   // ============================================================================
 
-  /// Exports the meeting proceedings to Excel (.xlsx) with 3 distinct sections
-  static Future<String> exportMeetingToExcel({
+  static Uint8List buildMeetingExcelBytes({
     required Meeting meeting,
     required List<TaskItem> newTasks,
+    List<TaskItem> newSubtasksForPastTasks = const [],
     required List<TaskItem> carriedTasks,
     required List<ActivityLog> workDoneLogs,
+    List<ActivityLog> deadlineChangeLogs = const [],
+    List<TaskItem> allTasks = const [],
     required List<Member> members,
-  }) async {
+  }) {
     final excel = Excel.createExcel();
     final meetingDateStr = _dateOnlyFormat.format(meeting.meetingDate);
+    final pool = [...allTasks, ...newTasks, ...newSubtasksForPastTasks, ...carriedTasks];
+
+    final sectionARows = _buildSectionANewRows(
+      meeting: meeting,
+      newTasks: newTasks,
+      newSubtasksForPastTasks: newSubtasksForPastTasks,
+      allTasksPool: pool,
+    );
+    final sectionBRows = _buildOrderedHierarchyRows(carriedTasks, pool);
+    final stateTransfers = workDoneLogs
+        .where((l) => l.oldState != 'NEW' && !AppState.isDeadlineChangeLog(l) && l.oldState != l.newState)
+        .toList();
+    final deadlineChanges = [
+      ...deadlineChangeLogs,
+      ...workDoneLogs.where((l) => AppState.isDeadlineChangeLog(l) && !deadlineChangeLogs.any((d) => d.id == l.id)),
+    ];
 
     // Sheet 1: Executive Session Summary
     final summarySheet = excel['Session Summary'];
@@ -128,140 +406,208 @@ class ExportService {
     summarySheet.appendRow([TextCellValue('Total Attendees:'), IntCellValue(meeting.attendeeMemberIds.length)]);
     summarySheet.appendRow([TextCellValue('Notes / Minutes:'), TextCellValue(meeting.notes)]);
     summarySheet.appendRow([TextCellValue('')]);
-    summarySheet.appendRow([
-      TextCellValue('Section A (New Tasks Count):'),
-      IntCellValue(newTasks.length)
-    ]);
-    summarySheet.appendRow([
-      TextCellValue('Section B (Carried Forward Count):'),
-      IntCellValue(carriedTasks.length)
-    ]);
-    summarySheet.appendRow([
-      TextCellValue('Section C (Work Done State Changes):'),
-      IntCellValue(workDoneLogs.length)
-    ]);
+    summarySheet.appendRow([TextCellValue('Section A (New Tasks & Subtasks):'), IntCellValue(sectionARows.length)]);
+    summarySheet.appendRow([TextCellValue('Section B (Carried Forward Tasks & Subtasks):'), IntCellValue(sectionBRows.length)]);
+    summarySheet.appendRow([TextCellValue('Section C (State Transfers):'), IntCellValue(stateTransfers.length)]);
+    summarySheet.appendRow([TextCellValue('Section D (Deadline Changes):'), IntCellValue(deadlineChanges.length)]);
 
-    // Sheet 2: Section A - New Tasks
+    // Sheet 2: Section A - New Tasks & Subtasks
     final newTasksSheet = excel['Section A - New Tasks'];
     newTasksSheet.appendRow([
-      TextCellValue('Docket ID'),
-      TextCellValue('Task Title'),
-      TextCellValue('Hierarchy'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
       TextCellValue('Status'),
-      TextCellValue('Assigned Members'),
+      TextCellValue('Assigned Persons'),
       TextCellValue('Initiate Date'),
       TextCellValue('Deadline'),
       TextCellValue('Deadline Status'),
-      TextCellValue('Docket Note'),
+      TextCellValue('Notes'),
     ]);
-    for (final task in newTasks) {
-      final assigneeNames = task.assignedMemberIds.map((id) {
-        final m = members.where((mem) => mem.id == id).firstOrNull;
-        return m?.name ?? id;
-      }).join(', ');
 
-      final deadlineStatus = task.deadline == null
-          ? 'No Deadline'
-          : (task.isOverdue
-              ? 'OVERDUE (${-task.daysUntilDeadline!}d)'
-              : (task.isDueToday ? 'DUE TODAY' : 'Due in ${task.daysUntilDeadline}d'));
+    final pastSubCellStyle = CellStyle(
+      backgroundColorHex: ExcelColor.fromHexString('#FEF3C7'),
+      fontColorHex: ExcelColor.fromHexString('#92400E'),
+      bold: true,
+    );
+    final mainTaskCellStyle = CellStyle(
+      backgroundColorHex: ExcelColor.fromHexString('#EEF2F6'),
+      bold: true,
+    );
 
+    for (final spec in sectionARows) {
+      final t = spec.task;
+      final rowIdx = newTasksSheet.maxRows;
       newTasksSheet.appendRow([
-        TextCellValue(task.id),
-        TextCellValue(task.isMainTask ? 'Main Task' : 'Subtask'),
-        TextCellValue(task.title),
-        TextCellValue(task.status),
-        TextCellValue(assigneeNames),
-        TextCellValue(_dateOnlyFormat.format(task.initiateDate)),
-        TextCellValue(task.deadline != null ? _dateOnlyFormat.format(task.deadline!) : 'None'),
-        TextCellValue(deadlineStatus),
-        TextCellValue(task.note),
+        TextCellValue(spec.mainTaskTitle),
+        TextCellValue(spec.subtaskTitle),
+        TextCellValue(t.status),
+        TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
+        TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
+        TextCellValue(t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : 'None'),
+        TextCellValue(_formatDeadlineStatus(t)),
+        TextCellValue(spec.formattedNote),
       ]);
+      if (spec.isNewSubtaskForPastMainTask || spec.isMainRow) {
+        final style = spec.isNewSubtaskForPastMainTask ? pastSubCellStyle : mainTaskCellStyle;
+        for (int col = 0; col < 8; col++) {
+          newTasksSheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx))
+              .cellStyle = style;
+        }
+      }
     }
 
-    // Sheet 3: Section B - Carried Forward Tasks
+    // Sheet 3: Section B - Carried Forward Tasks & Subtasks
     final carriedSheet = excel['Section B - Carried Forward'];
     carriedSheet.appendRow([
-      TextCellValue('Docket ID'),
-      TextCellValue('Task Title'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
       TextCellValue('Status'),
-      TextCellValue('Assigned Members'),
-      TextCellValue('Initiate Date'),
+      TextCellValue('Assigned Persons'),
       TextCellValue('Origin Session Date'),
+      TextCellValue('Initiate Date'),
       TextCellValue('Deadline'),
       TextCellValue('Deadline Status'),
-      TextCellValue('Docket Note'),
+      TextCellValue('Notes'),
     ]);
-    for (final task in carriedTasks) {
-      final assigneeNames = task.assignedMemberIds.map((id) {
-        final m = members.where((mem) => mem.id == id).firstOrNull;
-        return m?.name ?? id;
-      }).join(', ');
-
-      final deadlineStatus = task.deadline == null
-          ? 'No Deadline'
-          : (task.isOverdue
-              ? 'OVERDUE (${-task.daysUntilDeadline!}d)'
-              : (task.isDueToday ? 'DUE TODAY' : 'Due in ${task.daysUntilDeadline}d'));
-
+    for (final spec in sectionBRows) {
+      final t = spec.task;
+      final rowIdx = carriedSheet.maxRows;
       carriedSheet.appendRow([
-        TextCellValue(task.id),
-        TextCellValue(task.title),
-        TextCellValue(task.status),
-        TextCellValue(assigneeNames),
-        TextCellValue(_dateOnlyFormat.format(task.initiateDate)),
-        TextCellValue(_dateOnlyFormat.format(task.originMeetingDate)),
-        TextCellValue(task.deadline != null ? _dateOnlyFormat.format(task.deadline!) : 'None'),
-        TextCellValue(deadlineStatus),
-        TextCellValue(task.note),
+        TextCellValue(spec.mainTaskTitle),
+        TextCellValue(spec.subtaskTitle),
+        TextCellValue(t.status),
+        TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
+        TextCellValue(_dateOnlyFormat.format(t.originMeetingDate)),
+        TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
+        TextCellValue(t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : 'None'),
+        TextCellValue(_formatDeadlineStatus(t)),
+        TextCellValue(spec.formattedNote),
       ]);
+      if (spec.isMainRow) {
+        for (int col = 0; col < 9; col++) {
+          carriedSheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx))
+              .cellStyle = mainTaskCellStyle;
+        }
+      }
     }
 
-    // Sheet 4: Section C - Work Done During Session
-    final workDoneSheet = excel['Section C - Work Done'];
-    workDoneSheet.appendRow([
+    // Sheet 4: Section C - State Transfers ONLY
+    final stateSheet = excel['Section C - State Transfers'];
+    stateSheet.appendRow([
       TextCellValue('Timestamp'),
-      TextCellValue('Task / Docket Item'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
       TextCellValue('Previous State'),
       TextCellValue('New State'),
-      TextCellValue('Transition Details'),
+      TextCellValue('State Transfer'),
       TextCellValue('Authorized Officer'),
       TextCellValue('Executive Override?'),
-      TextCellValue('Override Justification'),
       TextCellValue('Recorded Note'),
     ]);
-    for (final log in workDoneLogs) {
-      workDoneSheet.appendRow([
+    for (final log in stateTransfers) {
+      final (mainTitle, subTitle) = _splitHierarchyTitle(log, pool);
+      stateSheet.appendRow([
         TextCellValue(_dateFormat.format(log.timestamp)),
-        TextCellValue(log.taskTitle),
+        TextCellValue(mainTitle),
+        TextCellValue(subTitle),
         TextCellValue(log.oldState),
         TextCellValue(log.newState),
         TextCellValue('${log.oldState} -> ${log.newState}'),
         TextCellValue(log.userName),
         TextCellValue(log.isOverride ? 'YES (OVERRIDE)' : 'No'),
-        TextCellValue(log.overrideReason ?? ''),
+        TextCellValue(log.note.isNotEmpty ? log.note : (log.overrideReason ?? '')),
+      ]);
+    }
+
+    // Sheet 5: Section D - Deadline Changes (Separate Section)
+    final deadlineSheet = excel['Section D - Deadline Changes'];
+    deadlineSheet.appendRow([
+      TextCellValue('Timestamp'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
+      TextCellValue('Updated Deadline'),
+      TextCellValue('Authorized Officer'),
+      TextCellValue('Deadline Change Details'),
+    ]);
+    for (final log in deadlineChanges) {
+      final (mainTitle, subTitle) = _splitHierarchyTitle(log, pool);
+      deadlineSheet.appendRow([
+        TextCellValue(_dateFormat.format(log.timestamp)),
+        TextCellValue(mainTitle),
+        TextCellValue(subTitle),
+        TextCellValue(log.oldState == 'DEADLINE' ? log.newState : log.note.replaceFirst('Deadline adjusted to:', '').trim()),
+        TextCellValue(log.userName),
         TextCellValue(log.note),
       ]);
     }
 
+    if (excel.tables.containsKey('Sheet1')) {
+      excel.delete('Sheet1');
+    }
+
     final fileBytes = excel.save()!;
+    return Uint8List.fromList(fileBytes);
+  }
+
+  static Future<String> exportMeetingToExcel({
+    required Meeting meeting,
+    required List<TaskItem> newTasks,
+    List<TaskItem> newSubtasksForPastTasks = const [],
+    required List<TaskItem> carriedTasks,
+    required List<ActivityLog> workDoneLogs,
+    List<ActivityLog> deadlineChangeLogs = const [],
+    List<TaskItem> allTasks = const [],
+    required List<Member> members,
+  }) async {
+    final bytes = buildMeetingExcelBytes(
+      meeting: meeting,
+      newTasks: newTasks,
+      newSubtasksForPastTasks: newSubtasksForPastTasks,
+      carriedTasks: carriedTasks,
+      workDoneLogs: workDoneLogs,
+      deadlineChangeLogs: deadlineChangeLogs,
+      allTasks: allTasks,
+      members: members,
+    );
+    final meetingDateStr = _dateOnlyFormat.format(meeting.meetingDate);
     final safeId = _safeId(meeting.id);
     final filename = 'Meeting_Proceedings_${meetingDateStr}_$safeId.xlsx';
 
-    return await _saveFile(filename: filename, bytes: Uint8List.fromList(fileBytes), ext: 'xlsx', mimeType: MimeType.microsoftExcel);
+    return await _saveFile(filename: filename, bytes: bytes, ext: 'xlsx', mimeType: MimeType.microsoftExcel);
   }
 
   /// Exports the meeting proceedings to formal Institutional PDF
   static Future<void> exportMeetingToPdf({
     required Meeting meeting,
     required List<TaskItem> newTasks,
+    List<TaskItem> newSubtasksForPastTasks = const [],
     required List<TaskItem> carriedTasks,
     required List<ActivityLog> workDoneLogs,
+    List<ActivityLog> deadlineChangeLogs = const [],
+    List<TaskItem> allTasks = const [],
     required List<Member> members,
     AppSettings? settings,
   }) async {
     final pdf = pw.Document();
     final meetingDateStr = _dateOnlyFormat.format(meeting.meetingDate);
+    final pool = [...allTasks, ...newTasks, ...newSubtasksForPastTasks, ...carriedTasks];
+
+    final sectionARows = _buildSectionANewRows(
+      meeting: meeting,
+      newTasks: newTasks,
+      newSubtasksForPastTasks: newSubtasksForPastTasks,
+      allTasksPool: pool,
+    );
+    final sectionBRows = _buildOrderedHierarchyRows(carriedTasks, pool);
+    final stateTransfers = workDoneLogs
+        .where((l) => l.oldState != 'NEW' && !AppState.isDeadlineChangeLog(l) && l.oldState != l.newState)
+        .toList();
+    final deadlineChanges = [
+      ...deadlineChangeLogs,
+      ...workDoneLogs.where((l) => AppState.isDeadlineChangeLog(l) && !deadlineChangeLogs.any((d) => d.id == l.id)),
+    ];
 
     final navyColor = settings != null ? PdfColor.fromHex(settings.primaryColorHex) : PdfColor.fromHex('#1F3A5F');
     final goldColor = settings != null ? PdfColor.fromHex(settings.accentColorHex) : PdfColor.fromHex('#B8923A');
@@ -270,8 +616,8 @@ class ExportService {
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(28),
         header: (pw.Context context) {
           return _buildHeaderBanner(
             settings: settings,
@@ -284,8 +630,8 @@ class ExportService {
         },
         footer: (pw.Context context) {
           return pw.Container(
-            margin: const pw.EdgeInsets.only(top: 16),
-            padding: const pw.EdgeInsets.only(top: 8),
+            margin: const pw.EdgeInsets.only(top: 12),
+            padding: const pw.EdgeInsets.only(top: 6),
             decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: borderCol, width: 0.5))),
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -297,121 +643,182 @@ class ExportService {
           );
         },
         build: (pw.Context context) => [
-          // Banner
+          // Session Summary Banner
           pw.Container(
-            padding: const pw.EdgeInsets.all(16),
+            padding: const pw.EdgeInsets.all(14),
             decoration: pw.BoxDecoration(color: creamBg, border: pw.Border.all(color: borderCol)),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
                   meeting.title.isNotEmpty ? meeting.title.toUpperCase() : 'EXECUTIVE COUNCIL SESSION',
-                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: navyColor),
+                  style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: navyColor),
                 ),
-                pw.SizedBox(height: 6),
+                pw.SizedBox(height: 5),
                 pw.Row(
                   children: [
-                    pw.Text('Status: ${meeting.status.toUpperCase()}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: goldColor)),
+                    pw.Text('Status: ${meeting.status.toUpperCase()}', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: goldColor)),
                     pw.SizedBox(width: 20),
-                    pw.Text('Attendees Recorded: ${meeting.attendeeMemberIds.length}', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+                    pw.Text('Attendees Recorded: ${meeting.attendeeMemberIds.length}', style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey700)),
                   ],
                 ),
                 if (meeting.notes.isNotEmpty) ...[
-                  pw.SizedBox(height: 6),
-                  pw.Text('Minutes / Summary Notes: ${meeting.notes}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800)),
+                  pw.SizedBox(height: 5),
+                  pw.Text('Minutes / Summary Notes: ${meeting.notes}', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800)),
                 ],
               ],
             ),
           ),
-          pw.SizedBox(height: 18),
+          pw.SizedBox(height: 16),
 
-          // SECTION A: NEW TASKS ADDED
+          // SECTION A: NEW TASKS & SUBTASKS ADDED
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             color: navyColor,
-            child: pw.Text('SECTION A: NEW TASKS ADDED IN THIS SESSION (${newTasks.length})', style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold)),
-          ),
-          pw.SizedBox(height: 6),
-          if (newTasks.isEmpty)
-            pw.Text('No new tasks initiated during this session.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600))
-          else
-            pw.TableHelper.fromTextArray(
-              headers: ['Type', 'Task Title', 'Status', 'Assignees', 'Initiated', 'Deadline', 'Notes'],
-              data: newTasks.map((t) {
-                final assignees = t.assignedMemberIds.map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id).join(', ');
-                final deadlineText = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
-                return [
-                  t.isMainTask ? 'Main Task' : '  > Subtask',
-                  t.title,
-                  t.status,
-                  assignees.isNotEmpty ? assignees : 'Unassigned',
-                  _dateOnlyFormat.format(t.initiateDate),
-                  deadlineText,
-                  t.note,
-                ];
-              }).toList(),
-              headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navyColor),
-              cellStyle: const pw.TextStyle(fontSize: 7.5),
-              headerDecoration: pw.BoxDecoration(color: creamBg),
-              border: pw.TableBorder.all(color: borderCol, width: 0.5),
+            child: pw.Text(
+              'SECTION A: NEW TASKS & SUBTASKS ADDED IN THIS SESSION (${sectionARows.length} ITEMS)',
+              style: pw.TextStyle(color: PdfColors.white, fontSize: 9.5, fontWeight: pw.FontWeight.bold),
             ),
-          pw.SizedBox(height: 18),
-
-          // SECTION B: CARRIED FORWARD TASKS
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            color: navyColor,
-            child: pw.Text('SECTION B: PAST TASKS CARRIED FORWARD (${carriedTasks.length})', style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold)),
           ),
-          pw.SizedBox(height: 6),
-          if (carriedTasks.isEmpty)
-            pw.Text('No pending or in-progress tasks carried from prior sessions.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600))
-          else
-            pw.TableHelper.fromTextArray(
-              headers: ['Task Title', 'Status', 'Origin Session', 'Deadline', 'Assignees', 'Docket Note'],
-              data: carriedTasks.map((t) {
-                final assignees = t.assignedMemberIds.map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id).join(', ');
-                final deadlineText = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
-                return [
-                  t.title,
-                  t.status,
-                  _dateOnlyFormat.format(t.originMeetingDate),
-                  deadlineText,
-                  assignees.isNotEmpty ? assignees : 'Unassigned',
-                  t.note,
-                ];
-              }).toList(),
-              headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navyColor),
-              cellStyle: const pw.TextStyle(fontSize: 7.5),
-              headerDecoration: pw.BoxDecoration(color: creamBg),
-              border: pw.TableBorder.all(color: borderCol, width: 0.5),
+          pw.SizedBox(height: 5),
+          if (sectionARows.any((r) => r.isNewSubtaskForPastMainTask))
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 5),
+              child: pw.Text(
+                '* Amber-highlighted rows indicate new subtasks added in this session under a past meeting main task.',
+                style: pw.TextStyle(fontSize: 7.5, fontStyle: pw.FontStyle.italic, color: PdfColor.fromHex('#92400E')),
+              ),
             ),
-          pw.SizedBox(height: 18),
+          if (sectionARows.isEmpty)
+            pw.Text('No new tasks or subtasks initiated during this session.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
+          else
+            _buildStyledPdfTable(
+              headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Notes'],
+              rows: sectionARows.map((spec) {
+                final t = spec.task;
+                return (
+                  [
+                    spec.mainTaskTitle,
+                    spec.subtaskTitle,
+                    t.status,
+                    _formatAssignees(t.assignedMemberIds, members),
+                    _dateOnlyFormat.format(t.initiateDate),
+                    t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-',
+                    spec.formattedNote,
+                  ],
+                  spec.isMainRow,
+                  spec.isNewSubtaskForPastMainTask,
+                );
+              }).toList(),
+              navyColor: navyColor,
+              creamBg: creamBg,
+              borderCol: borderCol,
+            ),
+          pw.SizedBox(height: 16),
 
-          // SECTION C: WORK DONE IN THIS MEETING
+          // SECTION B: CARRIED FORWARD TASKS & SUBTASKS
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             color: navyColor,
-            child: pw.Text('SECTION C: WORK DONE & STATE TRANSITIONS LOG (${workDoneLogs.length})', style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+            child: pw.Text(
+              'SECTION B: PAST TASKS CARRIED FORWARD WITH SUBTASKS (${sectionBRows.length} ITEMS)',
+              style: pw.TextStyle(color: PdfColors.white, fontSize: 9.5, fontWeight: pw.FontWeight.bold),
+            ),
           ),
-          pw.SizedBox(height: 6),
-          if (workDoneLogs.isEmpty)
-            pw.Text('No task status mutations occurred during this session.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600))
+          pw.SizedBox(height: 5),
+          if (sectionBRows.isEmpty)
+            pw.Text('No pending or in-progress tasks carried from prior sessions.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
+          else
+            _buildStyledPdfTable(
+              headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Notes'],
+              rows: sectionBRows.map((spec) {
+                final t = spec.task;
+                return (
+                  [
+                    spec.mainTaskTitle,
+                    spec.subtaskTitle,
+                    t.status,
+                    _formatAssignees(t.assignedMemberIds, members),
+                    _dateOnlyFormat.format(t.originMeetingDate),
+                    _dateOnlyFormat.format(t.initiateDate),
+                    t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-',
+                    spec.formattedNote,
+                  ],
+                  spec.isMainRow,
+                  false,
+                );
+              }).toList(),
+              navyColor: navyColor,
+              creamBg: creamBg,
+              borderCol: borderCol,
+            ),
+          pw.SizedBox(height: 16),
+
+          // SECTION C: STATE TRANSFERS ONLY
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            color: navyColor,
+            child: pw.Text(
+              'SECTION C: STATE TRANSFERS (${stateTransfers.length})',
+              style: pw.TextStyle(color: PdfColors.white, fontSize: 9.5, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+          pw.SizedBox(height: 5),
+          if (stateTransfers.isEmpty)
+            pw.Text('No task state transfers occurred during this session.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
           else
             pw.TableHelper.fromTextArray(
-              headers: ['Timestamp', 'Task Name', 'State Transition', 'Officer', 'Override?', 'Note'],
-              data: workDoneLogs.map((log) {
+              headers: ['Timestamp', 'Main Task', 'Subtask', 'State Transfer', 'Officer', 'Override?', 'Note'],
+              data: stateTransfers.map((log) {
+                final (mainTitle, subTitle) = _splitHierarchyTitle(log, pool);
                 return [
                   _dateFormat.format(log.timestamp),
-                  log.taskTitle,
+                  mainTitle,
+                  subTitle,
                   '${log.oldState} -> ${log.newState}',
                   log.userName,
                   log.isOverride ? 'OVERRIDE' : '-',
                   log.note.isNotEmpty ? log.note : (log.overrideReason ?? ''),
                 ];
               }).toList(),
-              headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: navyColor),
-              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: navyColor),
+              cellStyle: const pw.TextStyle(fontSize: 7.5),
+              headerDecoration: pw.BoxDecoration(color: creamBg),
+              border: pw.TableBorder.all(color: borderCol, width: 0.5),
+            ),
+          pw.SizedBox(height: 16),
+
+          // SECTION D: DEADLINE CHANGES (SEPARATE SECTION)
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            color: goldColor,
+            child: pw.Text(
+              'SECTION D: DEADLINE CHANGES (${deadlineChanges.length})',
+              style: pw.TextStyle(color: PdfColors.white, fontSize: 9.5, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+          pw.SizedBox(height: 5),
+          if (deadlineChanges.isEmpty)
+            pw.Text('No deadline changes recorded during this session.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
+          else
+            pw.TableHelper.fromTextArray(
+              headers: ['Timestamp', 'Main Task', 'Subtask', 'Updated Deadline', 'Officer', 'Change Details'],
+              data: deadlineChanges.map((log) {
+                final (mainTitle, subTitle) = _splitHierarchyTitle(log, pool);
+                final updatedTarget = log.oldState == 'DEADLINE'
+                    ? log.newState
+                    : log.note.replaceFirst('Deadline adjusted to:', '').trim();
+                return [
+                  _dateFormat.format(log.timestamp),
+                  mainTitle,
+                  subTitle,
+                  updatedTarget,
+                  log.userName,
+                  log.note,
+                ];
+              }).toList(),
+              headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: navyColor),
+              cellStyle: const pw.TextStyle(fontSize: 7.5),
               headerDecoration: pw.BoxDecoration(color: creamBg),
               border: pw.TableBorder.all(color: borderCol, width: 0.5),
             ),
@@ -427,12 +834,12 @@ class ExportService {
 
   // ============================================================================
   // 2. MASTER TASK LEDGER EXPORT (EXCEL & PDF)
-  // Mandated: All task ledger need as exportable
+  // Includes Main Task column + Subtask column right after Main Task + all details
   // ============================================================================
 
-  /// Exports the complete Task Ledger to Excel (.xlsx)
   static Future<String> exportTaskLedgerToExcel({
     required List<TaskItem> tasks,
+    List<TaskItem> allTasks = const [],
     required List<Member> members,
     String filterName = 'ALL',
   }) async {
@@ -440,24 +847,25 @@ class ExportService {
     final sheet = excel['Master Task Ledger'];
     excel.setDefaultSheet('Master Task Ledger');
 
+    final orderedRows = _buildOrderedHierarchyRows(tasks, [...allTasks, ...tasks]);
+
     sheet.appendRow([TextCellValue('OFFICIAL INSTITUTIONAL MASTER TASK LEDGER')]);
     sheet.appendRow([
       TextCellValue('Export Timestamp:'),
       TextCellValue(_dateFormat.format(DateTime.now())),
       TextCellValue('Filter:'),
       TextCellValue(filterName),
-      TextCellValue('Total Records:'),
-      IntCellValue(tasks.length),
+      TextCellValue('Total Records (Main + Subtasks):'),
+      IntCellValue(orderedRows.length),
     ]);
     sheet.appendRow([TextCellValue('')]);
 
-    // Table Header
     sheet.appendRow([
       TextCellValue('Record ID'),
-      TextCellValue('Level'),
-      TextCellValue('Title / Description'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
       TextCellValue('Status'),
-      TextCellValue('Assigned Members'),
+      TextCellValue('Assigned Persons'),
       TextCellValue('Initiate Date'),
       TextCellValue('Deadline'),
       TextCellValue('Deadline Status'),
@@ -468,33 +876,35 @@ class ExportService {
       TextCellValue('Docket Note'),
     ]);
 
-    for (final task in tasks) {
-      final assigneeNames = task.assignedMemberIds.map((id) {
-        final m = members.where((mem) => mem.id == id).firstOrNull;
-        return m?.name ?? id;
-      }).join(', ');
+    final mainStyle = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#EEF2F6'), bold: true);
 
-      final deadlineStatus = task.deadline == null
-          ? 'No Deadline'
-          : (task.isOverdue
-              ? 'OVERDUE (${-task.daysUntilDeadline!}d)'
-              : (task.isDueToday ? 'DUE TODAY' : 'Due in ${task.daysUntilDeadline}d'));
-
+    for (final spec in orderedRows) {
+      final task = spec.task;
+      final rowIdx = sheet.maxRows;
       sheet.appendRow([
         TextCellValue(task.id),
-        TextCellValue(task.isMainTask ? 'Main Task' : 'Subtask'),
-        TextCellValue(task.title),
+        TextCellValue(spec.mainTaskTitle),
+        TextCellValue(spec.subtaskTitle),
         TextCellValue(task.status),
-        TextCellValue(assigneeNames),
+        TextCellValue(_formatAssignees(task.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(task.initiateDate)),
         TextCellValue(task.deadline != null ? _dateOnlyFormat.format(task.deadline!) : 'None'),
-        TextCellValue(deadlineStatus),
+        TextCellValue(_formatDeadlineStatus(task)),
         TextCellValue(_dateOnlyFormat.format(task.originMeetingDate)),
         TextCellValue(_dateFormat.format(task.updatedAt)),
         TextCellValue(task.isOverridden ? 'YES' : 'NO'),
         TextCellValue(task.overrideReason ?? ''),
-        TextCellValue(task.note),
+        TextCellValue(spec.formattedNote),
       ]);
+      if (spec.isMainRow) {
+        for (int col = 0; col < 13; col++) {
+          sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
+        }
+      }
+    }
+
+    if (excel.tables.containsKey('Sheet1')) {
+      excel.delete('Sheet1');
     }
 
     final fileBytes = excel.save()!;
@@ -502,9 +912,9 @@ class ExportService {
     return await _saveFile(filename: filename, bytes: Uint8List.fromList(fileBytes), ext: 'xlsx', mimeType: MimeType.microsoftExcel);
   }
 
-  /// Exports the complete Task Ledger to print-ready PDF
   static Future<void> exportTaskLedgerToPdf({
     required List<TaskItem> tasks,
+    List<TaskItem> allTasks = const [],
     required List<Member> members,
     String filterName = 'ALL',
     AppSettings? settings,
@@ -515,6 +925,8 @@ class ExportService {
     final creamBg = PdfColor.fromHex('#FAF7F0');
     final borderCol = PdfColor.fromHex('#DDD5C7');
 
+    final orderedRows = _buildOrderedHierarchyRows(tasks, [...allTasks, ...tasks]);
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
@@ -523,7 +935,7 @@ class ExportService {
           return _buildHeaderBanner(
             settings: settings,
             defaultTitle: 'INSTITUTIONAL MASTER DOCKET LEDGER REGISTER',
-            subtitle: 'SCOPE: $filterName | TOTAL RECORDS: ${tasks.length}',
+            subtitle: 'SCOPE: $filterName | TOTAL ITEMS: ${orderedRows.length}',
             primaryColor: navyColor,
             accentColor: goldColor,
             borderCol: borderCol,
@@ -544,26 +956,29 @@ class ExportService {
           );
         },
         build: (pw.Context context) => [
-          pw.TableHelper.fromTextArray(
-            headers: ['Level', 'Task Title', 'Status', 'Assigned Members', 'Initiated', 'Deadline', 'Override?', 'Note'],
-            data: tasks.map((t) {
-              final assignees = t.assignedMemberIds.map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id).join(', ');
-              final deadlineText = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
-              return [
-                t.isMainTask ? 'MAIN' : '  > SUB',
-                t.title,
-                t.status,
-                assignees.isNotEmpty ? assignees : 'Unassigned',
-                _dateOnlyFormat.format(t.initiateDate),
-                deadlineText,
-                t.isOverridden ? 'OVERRIDE' : '-',
-                t.note,
-              ];
+          _buildStyledPdfTable(
+            headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Override?', 'Note'],
+            rows: orderedRows.map((spec) {
+              final t = spec.task;
+              return (
+                [
+                  spec.mainTaskTitle,
+                  spec.subtaskTitle,
+                  t.status,
+                  _formatAssignees(t.assignedMemberIds, members),
+                  _dateOnlyFormat.format(t.originMeetingDate),
+                  _dateOnlyFormat.format(t.initiateDate),
+                  t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-',
+                  t.isOverridden ? 'OVERRIDE' : '-',
+                  spec.formattedNote,
+                ],
+                spec.isMainRow,
+                false,
+              );
             }).toList(),
-            headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navyColor),
-            cellStyle: const pw.TextStyle(fontSize: 7.5),
-            headerDecoration: pw.BoxDecoration(color: creamBg),
-            border: pw.TableBorder.all(color: borderCol, width: 0.5),
+            navyColor: navyColor,
+            creamBg: creamBg,
+            borderCol: borderCol,
           ),
         ],
       ),
@@ -577,13 +992,13 @@ class ExportService {
 
   // ============================================================================
   // 3. STATISTICAL & EXECUTIVE REPORTS EXPORT (EXCEL & PDF)
-  // Mandated: 1, 2, 3, 6, 12 month reports with counts, completion rate, member workload
+  // Includes Main Task column + Subtask column right after Main Task + all details
   // ============================================================================
 
-  /// Exports executive period report to Excel
   static Future<String> exportReportToExcel({
     required int months,
     required List<TaskItem> periodTasks,
+    List<TaskItem> allTasks = const [],
     required List<TaskItem> longPendingTasks,
     required List<Member> members,
     required String completionRate,
@@ -592,15 +1007,20 @@ class ExportService {
     final sheet = excel['Executive Audit Metrics'];
     excel.setDefaultSheet('Executive Audit Metrics');
 
-    final pendingCount = periodTasks.where((t) => t.status == 'Pending').length;
-    final inProgressCount = periodTasks.where((t) => t.status == 'In Progress').length;
-    final completedCount = periodTasks.where((t) => t.status == 'Completed').length;
-    final eliminatedCount = periodTasks.where((t) => t.status == 'Eliminated').length;
+    final mainTasksOnly = periodTasks.where((t) => t.isMainTask).toList();
+    final kpiSource = mainTasksOnly.isNotEmpty ? mainTasksOnly : periodTasks;
+    final orderedRows = _buildOrderedHierarchyRows(periodTasks, [...allTasks, ...periodTasks]);
+
+    final pendingCount = kpiSource.where((t) => t.status == 'Pending').length;
+    final inProgressCount = kpiSource.where((t) => t.status == 'In Progress').length;
+    final completedCount = kpiSource.where((t) => t.status == 'Completed').length;
+    final eliminatedCount = kpiSource.where((t) => t.status == 'Eliminated').length;
 
     sheet.appendRow([TextCellValue('EXECUTIVE STATISTICAL & DOCKET VELOCITY REPORT')]);
     sheet.appendRow([TextCellValue('Audit Horizon:'), TextCellValue('$months Months Window')]);
     sheet.appendRow([TextCellValue('Report Date:'), TextCellValue(_dateFormat.format(DateTime.now()))]);
-    sheet.appendRow([TextCellValue('Total Docket Tasks:'), IntCellValue(periodTasks.length)]);
+    sheet.appendRow([TextCellValue('Total Main Tasks:'), IntCellValue(kpiSource.length)]);
+    sheet.appendRow([TextCellValue('Total Docket Items (incl. Subtasks):'), IntCellValue(orderedRows.length)]);
     sheet.appendRow([TextCellValue('Completion Velocity:'), TextCellValue('$completionRate %')]);
     sheet.appendRow([TextCellValue('')]);
 
@@ -616,16 +1036,16 @@ class ExportService {
     workloadSheet.appendRow([
       TextCellValue('Member Name'),
       TextCellValue('Designation'),
-      TextCellValue('Total Assigned Tasks'),
-      TextCellValue('Completed Tasks'),
-      TextCellValue('In Progress Tasks'),
-      TextCellValue('Pending Tasks'),
+      TextCellValue('Total Assigned Items'),
+      TextCellValue('Completed'),
+      TextCellValue('In Progress'),
+      TextCellValue('Pending'),
     ]);
 
     for (final member in members) {
-      final assigned = periodTasks.where((t) => t.assignedMemberIds.contains(member.id)).toList();
+      final assigned = orderedRows.map((r) => r.task).where((t) => t.assignedMemberIds.contains(member.id)).toList();
       workloadSheet.appendRow([
-        TextCellValue(member.name),
+        TextCellValue(member.isActive ? member.name : '${member.name} [Past Member]'),
         TextCellValue(member.designation),
         IntCellValue(assigned.length),
         IntCellValue(assigned.where((t) => t.status == 'Completed').length),
@@ -637,9 +1057,11 @@ class ExportService {
     // Long Pending Sheet
     final longPendingSheet = excel['Long Pending Tasks (>14 Days)'];
     longPendingSheet.appendRow([
-      TextCellValue('Task Title'),
+      TextCellValue('Main Task'),
       TextCellValue('Status'),
-      TextCellValue('Created At'),
+      TextCellValue('Assigned Persons'),
+      TextCellValue('Initiated Date'),
+      TextCellValue('Deadline'),
       TextCellValue('Days Dormant'),
       TextCellValue('Docket Note'),
     ]);
@@ -648,7 +1070,9 @@ class ExportService {
       longPendingSheet.appendRow([
         TextCellValue(t.title),
         TextCellValue(t.status),
-        TextCellValue(_dateFormat.format(t.createdAt)),
+        TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
+        TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
+        TextCellValue(t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : 'None'),
         IntCellValue(days),
         TextCellValue(t.note),
       ]);
@@ -658,10 +1082,10 @@ class ExportService {
     final docketSheet = excel['Complete Docket & Subtasks'];
     docketSheet.appendRow([
       TextCellValue('Record ID'),
-      TextCellValue('Hierarchy'),
-      TextCellValue('Task / Subtask Title'),
+      TextCellValue('Main Task'),
+      TextCellValue('Subtask'),
       TextCellValue('Status'),
-      TextCellValue('Assigned Members'),
+      TextCellValue('Assigned Persons'),
       TextCellValue('Initiated Date'),
       TextCellValue('Target Deadline'),
       TextCellValue('Finished Date'),
@@ -671,8 +1095,10 @@ class ExportService {
       TextCellValue('Docket Notes / Remarks'),
     ]);
 
-    for (final t in periodTasks) {
-      final assignees = t.assignedMemberIds.map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id).join(', ');
+    final mainStyle = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#EEF2F6'), bold: true);
+
+    for (final spec in orderedRows) {
+      final t = spec.task;
       final deadlineStr = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : 'None';
       final isDone = t.status == 'Completed';
       final finishedStr = isDone ? _dateOnlyFormat.format(t.updatedAt) : (t.status == 'Eliminated' ? 'Eliminated' : 'Open');
@@ -680,20 +1106,30 @@ class ExportService {
           ? '${t.updatedAt.difference(t.initiateDate).inDays} days to finish'
           : '${DateTime.now().difference(t.initiateDate).inDays} days active';
 
+      final rowIdx = docketSheet.maxRows;
       docketSheet.appendRow([
         TextCellValue(t.id),
-        TextCellValue(t.isMainTask ? 'Main Task' : '  ↳ Subtask'),
-        TextCellValue(t.title),
+        TextCellValue(spec.mainTaskTitle),
+        TextCellValue(spec.subtaskTitle),
         TextCellValue(t.status),
-        TextCellValue(assignees.isNotEmpty ? assignees : 'Unassigned'),
+        TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
         TextCellValue(deadlineStr),
         TextCellValue(finishedStr),
         TextCellValue(durationStr),
         TextCellValue(t.isOverridden ? 'YES (OVERRIDE)' : 'No'),
         TextCellValue(t.overrideReason ?? ''),
-        TextCellValue(t.note),
+        TextCellValue(spec.formattedNote),
       ]);
+      if (spec.isMainRow) {
+        for (int col = 0; col < 12; col++) {
+          docketSheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
+        }
+      }
+    }
+
+    if (excel.tables.containsKey('Sheet1')) {
+      excel.delete('Sheet1');
     }
 
     final fileBytes = excel.save()!;
@@ -701,10 +1137,10 @@ class ExportService {
     return await _saveFile(filename: filename, bytes: Uint8List.fromList(fileBytes), ext: 'xlsx', mimeType: MimeType.microsoftExcel);
   }
 
-  /// Exports executive period report to PDF
   static Future<void> exportReportToPdf({
     required int months,
     required List<TaskItem> periodTasks,
+    List<TaskItem> allTasks = const [],
     required List<TaskItem> longPendingTasks,
     required List<Member> members,
     required String completionRate,
@@ -716,14 +1152,18 @@ class ExportService {
     final creamBg = PdfColor.fromHex('#FAF7F0');
     final borderCol = PdfColor.fromHex('#DDD5C7');
 
-    final pendingCount = periodTasks.where((t) => t.status == 'Pending').length;
-    final inProgressCount = periodTasks.where((t) => t.status == 'In Progress').length;
-    final completedCount = periodTasks.where((t) => t.status == 'Completed').length;
-    final eliminatedCount = periodTasks.where((t) => t.status == 'Eliminated').length;
+    final mainTasksOnly = periodTasks.where((t) => t.isMainTask).toList();
+    final kpiSource = mainTasksOnly.isNotEmpty ? mainTasksOnly : periodTasks;
+    final orderedRows = _buildOrderedHierarchyRows(periodTasks, [...allTasks, ...periodTasks]);
+
+    final pendingCount = kpiSource.where((t) => t.status == 'Pending').length;
+    final inProgressCount = kpiSource.where((t) => t.status == 'In Progress').length;
+    final completedCount = kpiSource.where((t) => t.status == 'Completed').length;
+    final eliminatedCount = kpiSource.where((t) => t.status == 'Eliminated').length;
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: PdfPageFormat.a4.landscape,
         margin: const pw.EdgeInsets.all(28),
         header: (pw.Context context) {
           return _buildHeaderBanner(
@@ -742,7 +1182,7 @@ class ExportService {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
               children: [
-                _buildPdfMetric('TOTAL TASKS', '${periodTasks.length}', navyColor),
+                _buildPdfMetric('MAIN TASKS', '${kpiSource.length}', navyColor),
                 _buildPdfMetric('COMPLETED', '$completedCount', PdfColor.fromHex('#16A34A')),
                 _buildPdfMetric('IN PROGRESS', '$inProgressCount', PdfColor.fromHex('#CA8A04')),
                 _buildPdfMetric('PENDING', '$pendingCount', PdfColor.fromHex('#7C3AED')),
@@ -754,14 +1194,16 @@ class ExportService {
           pw.SizedBox(height: 16),
 
           // Member Workload Table
-          pw.Text('MEMBER WORKLOAD ALLOCATION', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: navyColor)),
+          pw.Text('MEMBER WORKLOAD ALLOCATION (MAIN TASKS & SUBTASKS)', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: navyColor)),
           pw.SizedBox(height: 6),
           pw.TableHelper.fromTextArray(
-            headers: ['Member Name', 'Designation', 'Assigned', 'Completed', 'In Progress', 'Pending'],
-            data: members.map((m) {
-              final assigned = periodTasks.where((t) => t.assignedMemberIds.contains(m.id)).toList();
+            headers: ['Member Name', 'Designation', 'Assigned Items', 'Completed', 'In Progress', 'Pending'],
+            data: members
+                .where((m) => m.isActive || orderedRows.any((r) => r.task.assignedMemberIds.contains(m.id)))
+                .map((m) {
+              final assigned = orderedRows.map((r) => r.task).where((t) => t.assignedMemberIds.contains(m.id)).toList();
               return [
-                m.name,
+                m.isActive ? m.name : '${m.name} [Past Member]',
                 m.designation,
                 '${assigned.length}',
                 '${assigned.where((t) => t.status == 'Completed').length}',
@@ -783,12 +1225,14 @@ class ExportService {
             pw.Text('No dormant tasks exceeding 14 days.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600))
           else
             pw.TableHelper.fromTextArray(
-              headers: ['Task Title', 'Status', 'Days Dormant', 'Docket Note'],
+              headers: ['Main Task', 'Status', 'Assigned Persons', 'Deadline', 'Days Dormant', 'Docket Note'],
               data: longPendingTasks.map((t) {
                 final days = DateTime.now().difference(t.createdAt).inDays;
                 return [
                   t.title,
                   t.status,
+                  _formatAssignees(t.assignedMemberIds, members),
+                  t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-',
                   '$days days',
                   t.note,
                 ];
@@ -801,14 +1245,16 @@ class ExportService {
 
           pw.SizedBox(height: 18),
 
-          // Comprehensive Detailed Docket Table
-          pw.Text('COMPREHENSIVE AUDIT TRAIL: ALL DOCKET ITEMS & SUBTASKS (${periodTasks.length})',
-              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: navyColor)),
+          // Comprehensive Detailed Docket Table (Main Task + Subtask right after Main Task + All Details)
+          pw.Text(
+            'COMPREHENSIVE AUDIT TRAIL: ALL MAIN TASKS & SUBTASKS (${orderedRows.length} ITEMS)',
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: navyColor),
+          ),
           pw.SizedBox(height: 6),
-          pw.TableHelper.fromTextArray(
-            headers: ['Level', 'Task / Subtask Title', 'Status', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Assignees', 'Notes'],
-            data: periodTasks.map((t) {
-              final assignees = t.assignedMemberIds.map((id) => members.where((m) => m.id == id).firstOrNull?.name ?? id).join(', ');
+          _buildStyledPdfTable(
+            headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Notes'],
+            rows: orderedRows.map((spec) {
+              final t = spec.task;
               final deadlineStr = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
               final isDone = t.status == 'Completed';
               final finishedStr = isDone ? _dateOnlyFormat.format(t.updatedAt) : (t.status == 'Eliminated' ? 'Eliminated' : 'Open');
@@ -816,26 +1262,28 @@ class ExportService {
                   ? '${t.updatedAt.difference(t.initiateDate).inDays}d done'
                   : '${DateTime.now().difference(t.initiateDate).inDays}d open';
               final statusDisplay = t.isOverridden ? '${t.status} (Override)' : t.status;
-              final notesDisplay = t.overrideReason != null && t.overrideReason!.isNotEmpty
-                  ? '${t.note} [Override: ${t.overrideReason}]'
-                  : t.note;
 
-              return [
-                t.isMainTask ? 'Main' : '  > Sub',
-                t.title,
-                statusDisplay,
-                _dateOnlyFormat.format(t.initiateDate),
-                deadlineStr,
-                finishedStr,
-                durationStr,
-                assignees.isNotEmpty ? assignees : 'Unassigned',
-                notesDisplay,
-              ];
+              return (
+                [
+                  spec.mainTaskTitle,
+                  spec.subtaskTitle,
+                  statusDisplay,
+                  _formatAssignees(t.assignedMemberIds, members),
+                  _dateOnlyFormat.format(t.initiateDate),
+                  deadlineStr,
+                  finishedStr,
+                  durationStr,
+                  spec.formattedNote,
+                ],
+                spec.isMainRow,
+                false,
+              );
             }).toList(),
-            headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: navyColor),
-            cellStyle: const pw.TextStyle(fontSize: 6.5),
-            headerDecoration: pw.BoxDecoration(color: creamBg),
-            border: pw.TableBorder.all(color: borderCol, width: 0.5),
+            navyColor: navyColor,
+            creamBg: creamBg,
+            borderCol: borderCol,
+            headerFontSize: 7.5,
+            cellFontSize: 6.8,
           ),
         ],
       ),
@@ -857,7 +1305,6 @@ class ExportService {
     );
   }
 
-  /// Internal file saver helper supporting Web, Desktop and Mobile
   static Future<String> _saveFile({
     required String filename,
     required Uint8List bytes,
