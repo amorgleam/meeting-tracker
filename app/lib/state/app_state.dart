@@ -1248,6 +1248,81 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// True ONLY when an active meeting is running AND [task] was newly added in that active meeting.
+  /// Past tasks from earlier sessions can NEVER be deleted.
+  bool canDeleteTaskInActiveMeeting(TaskItem task) {
+    if (_activeMeeting == null || task.isDeleted) return false;
+    return task.meetingId == _activeMeeting!.id;
+  }
+
+  /// Soft-deletes a task (and its subtasks, if a main task) ONLY if it was added during the current active meeting.
+  /// Rejects deletion of any past meeting tasks.
+  String? deleteTaskInActiveMeeting(String taskId) {
+    if (_activeMeeting == null) {
+      return 'Tasks can only be deleted while an active meeting session is in progress.';
+    }
+    final idx = _tasks.indexWhere((t) => t.id == taskId && !t.isDeleted);
+    if (idx == -1) {
+      return 'Task not found.';
+    }
+    final target = _tasks[idx];
+    if (target.meetingId != _activeMeeting!.id) {
+      return 'Past tasks cannot be deleted. Only tasks newly added in the current meeting can be removed.';
+    }
+
+    final now = DateTime.now();
+    final idsToDelete = <String>{
+      target.id,
+      if (target.isMainTask)
+        ..._tasks
+            .where((s) => !s.isDeleted && s.parentTaskId == target.id)
+            .map((s) => s.id),
+    };
+
+    final deletedTaskRecords = <TaskItem>[];
+    for (final t in _tasks) {
+      if (idsToDelete.contains(t.id)) {
+        deletedTaskRecords.add(
+          t.copyWith(
+            isDeleted: true,
+            updatedAt: now,
+            version: t.version + 1,
+            deviceId: _settings.deviceId,
+          ),
+        );
+      }
+    }
+    _tasks.removeWhere((t) => idsToDelete.contains(t.id));
+
+    final deletedLogRecords = <ActivityLog>[];
+    for (final l in _activityLogs) {
+      if (idsToDelete.contains(l.taskId)) {
+        deletedLogRecords.add(
+          l.copyWith(
+            isDeleted: true,
+            updatedAt: now,
+            version: l.version + 1,
+            deviceId: _settings.deviceId,
+          ),
+        );
+      }
+    }
+    _activityLogs.removeWhere((l) => idsToDelete.contains(l.taskId));
+
+    if (LocalDatabase.instance.isReady) {
+      for (final dt in deletedTaskRecords) {
+        LocalDatabase.instance.insertTask(dt);
+      }
+      for (final dl in deletedLogRecords) {
+        LocalDatabase.instance.insertActivityLog(dl);
+      }
+      SyncService.instance.scheduleImmediateSync();
+    }
+
+    notifyListeners();
+    return null;
+  }
+
   // --- Member Operations ---
   Member addMember({
     required String name,

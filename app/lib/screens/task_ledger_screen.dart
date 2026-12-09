@@ -379,6 +379,15 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                         color: InstitutionalTheme.primaryNavy,
                                       ),
                                     ),
+                                    if (appState.canDeleteTaskInActiveMeeting(task))
+                                      InkWell(
+                                        onTap: () => _confirmDeleteActiveTask(context, appState, task),
+                                        child: const Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: InstitutionalTheme.statusEliminated,
+                                        ),
+                                      ),
                                     InkWell(
                                       onTap: () {
                                         showDialog(
@@ -448,7 +457,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
                                                   Text(
-                                                    '${task.title}  ↳  ${sub.title}',
+                                                    sub.title,
                                                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                                                   ),
                                                   Text(
@@ -474,6 +483,12 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                               icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
                                               onPressed: () => showEditTaskDialog(context, appState, sub),
                                             ),
+                                            if (appState.canDeleteTaskInActiveMeeting(sub))
+                                              IconButton(
+                                                tooltip: 'Delete Subtask Added in This Meeting',
+                                                icon: const Icon(Icons.delete_outline, size: 16, color: InstitutionalTheme.statusEliminated),
+                                                onPressed: () => _confirmDeleteActiveTask(context, appState, sub),
+                                              ),
                                             StatusChip(
                                               status: sub.status,
                                               isCompact: true,
@@ -693,6 +708,46 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
         ),
         actions: [
           OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteActiveTask(BuildContext context, AppState appState, TaskItem item) {
+    if (!appState.canDeleteTaskInActiveMeeting(item)) return;
+    final kind = item.isMainTask ? 'Main Task' : 'Subtask';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: Text(
+          'DELETE NEWLY ADDED ${kind.toUpperCase()}?',
+          style: const TextStyle(fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.bold, color: InstitutionalTheme.statusEliminated),
+        ),
+        content: Text(
+          item.isMainTask
+              ? 'Remove "${item.title}" (and any subtasks added under it) from the current active meeting?'
+              : 'Remove subtask "${item.title}" added during the current active meeting?',
+          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              final err = appState.deleteTaskInActiveMeeting(item.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? '$kind "${item.title}" deleted from current meeting.'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.statusEliminated,
+                  ),
+                );
+              }
+            },
+            child: const Text('DELETE'),
+          ),
         ],
       ),
     );

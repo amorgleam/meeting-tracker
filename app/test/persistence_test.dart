@@ -235,6 +235,20 @@ void main() {
       expect(appState.getStateTransfersForMeeting(mSecond.id).length, 1);
       expect(appState.getDeadlineChangesForMeeting(mSecond.id).length, 1);
 
+      // Faultily added task in CURRENT active meeting CAN be deleted, whereas PAST meeting task CANNOT be deleted
+      expect(appState.canDeleteTaskInActiveMeeting(pastMainTask), isFalse);
+      final rejectPastDel = appState.deleteTaskInActiveMeeting(pastMainTask.id);
+      expect(rejectPastDel, isNotNull);
+      expect(appState.tasks.any((t) => t.id == pastMainTask.id), isTrue);
+
+      final faultyMain = appState.addMainTask(title: 'Mistakenly Added Task');
+      appState.addSubtask(parentTaskId: faultyMain!.id, title: 'Mistaken Subtask');
+      expect(appState.canDeleteTaskInActiveMeeting(faultyMain), isTrue);
+      final okDel = appState.deleteTaskInActiveMeeting(faultyMain.id);
+      expect(okDel, isNull);
+      expect(appState.tasks.any((t) => t.id == faultyMain.id), isFalse);
+      expect(appState.tasks.any((t) => t.title == 'Mistaken Subtask'), isFalse);
+
       // Removing a member moves them to Past Members while preserving past task assignee lookup
       appState.deleteMember(bobMember.id);
       expect(appState.activeMembers.any((m) => m.id == bobMember.id), isFalse);

@@ -55,11 +55,26 @@ class ExportService {
     return 'Due in ${task.daysUntilDeadline}d';
   }
 
+  static String _pdfSafe(String text) {
+    if (text.isEmpty) return text;
+    return text
+        .replaceAll('\u2014', '-') // em-dash
+        .replaceAll('\u2013', '-') // en-dash
+        .replaceAll('\u21B3', '')  // downwards arrow with tip rightwards
+        .replaceAll('\u2192', '->') // rightwards arrow
+        .replaceAll('\u2022', '*') // bullet
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u2026', '...');
+  }
+
   static (String, String) _splitHierarchyTitle(ActivityLog log, List<TaskItem> allTasks) {
     final matched = allTasks.where((t) => t.id == log.taskId).firstOrNull;
     if (matched != null) {
       if (matched.isMainTask) {
-        return (matched.title, '— (Main Task)');
+        return (matched.title, '-');
       } else {
         final parent = allTasks.where((p) => p.id == matched.parentTaskId).firstOrNull;
         return (parent?.title ?? 'Main Task', matched.title);
@@ -69,7 +84,7 @@ class ExportService {
       final parts = log.taskTitle.split(' > ');
       return (parts.first.trim(), parts.sublist(1).join(' > ').trim());
     }
-    return (log.taskTitle, '— (Main Task)');
+    return (log.taskTitle, '-');
   }
 
   /// Organizes any list of tasks so every Main Task is immediately followed by its Subtasks,
@@ -97,7 +112,7 @@ class ExportService {
         _ExportRowSpec(
           task: main,
           mainTaskTitle: main.title,
-          subtaskTitle: '— (Main Task)',
+          subtaskTitle: '-',
           isMainRow: true,
           formattedNote: mainNote,
         ),
@@ -113,8 +128,8 @@ class ExportService {
         rows.add(
           _ExportRowSpec(
             task: sub,
-            mainTaskTitle: main.title,
-            subtaskTitle: '↳ ${sub.title}',
+            mainTaskTitle: '',
+            subtaskTitle: sub.title,
             isMainRow: false,
             formattedNote: sub.note,
           ),
@@ -123,14 +138,17 @@ class ExportService {
     }
 
     // Include any standalone subtasks passed in sourceTasks whose parent wasn't in mainTasks
+    String? lastStandaloneParentId;
     for (final sub in sourceTasks.where((t) => t.isSubtask && !t.isDeleted && explicitSubIds.contains(t.id))) {
       if (!includedIds.add(sub.id)) continue;
       final parent = sub.parentTaskId != null ? pool[sub.parentTaskId!] : null;
+      final showParent = sub.parentTaskId == null || sub.parentTaskId != lastStandaloneParentId;
+      lastStandaloneParentId = sub.parentTaskId;
       rows.add(
         _ExportRowSpec(
           task: sub,
-          mainTaskTitle: parent?.title ?? 'Parent Main Task',
-          subtaskTitle: '↳ ${sub.title}',
+          mainTaskTitle: showParent ? (parent?.title ?? 'Parent Main Task') : '',
+          subtaskTitle: sub.title,
           isMainRow: false,
           formattedNote: sub.note,
         ),
@@ -163,7 +181,7 @@ class ExportService {
         _ExportRowSpec(
           task: main,
           mainTaskTitle: main.title,
-          subtaskTitle: '— (Main Task)',
+          subtaskTitle: '-',
           isMainRow: true,
           formattedNote: main.note,
         ),
@@ -177,8 +195,8 @@ class ExportService {
         rows.add(
           _ExportRowSpec(
             task: sub,
-            mainTaskTitle: main.title,
-            subtaskTitle: '↳ ${sub.title}',
+            mainTaskTitle: '',
+            subtaskTitle: sub.title,
             isMainRow: false,
             formattedNote: sub.note,
           ),
@@ -190,7 +208,11 @@ class ExportService {
     final orphanSubs = [
       ...newSubtasksForPastTasks,
       ...newTasks.where((t) => t.isSubtask && !t.isDeleted),
-    ];
+    ]..sort((a, b) {
+        final cmp = (a.parentTaskId ?? '').compareTo(b.parentTaskId ?? '');
+        return cmp != 0 ? cmp : a.orderIndex.compareTo(b.orderIndex);
+      });
+    String? lastOrphanParentId;
     for (final sub in orphanSubs) {
       if (!seenIds.add(sub.id)) continue;
       final parent = sub.parentTaskId != null ? pool[sub.parentTaskId!] : null;
@@ -201,14 +223,16 @@ class ExportService {
           ? '[New subtask added for past meeting task "$parentTitle" (Origin: $originStr)]'
           : '';
       final fullNote = prefix.isNotEmpty
-          ? (sub.note.trim().isNotEmpty ? '$prefix — ${sub.note.trim()}' : prefix)
+          ? (sub.note.trim().isNotEmpty ? '$prefix - ${sub.note.trim()}' : prefix)
           : sub.note;
+      final showParent = sub.parentTaskId == null || sub.parentTaskId != lastOrphanParentId;
+      lastOrphanParentId = sub.parentTaskId;
 
       rows.add(
         _ExportRowSpec(
           task: sub,
-          mainTaskTitle: isPastParent ? '$parentTitle (Past Session)' : parentTitle,
-          subtaskTitle: '↳ ${sub.title}',
+          mainTaskTitle: showParent ? (isPastParent ? '$parentTitle (Past Session)' : parentTitle) : '',
+          subtaskTitle: sub.title,
           isMainRow: false,
           isNewSubtaskForPastMainTask: isPastParent,
           formattedNote: fullNote,
@@ -342,7 +366,7 @@ class ExportService {
                   (c) => pw.Padding(
                     padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                     child: pw.Text(
-                      c,
+                      _pdfSafe(c),
                       style: pw.TextStyle(
                         fontSize: cellFontSize,
                         fontWeight: (isMain || isPastSub) ? pw.FontWeight.bold : pw.FontWeight.normal,
@@ -773,12 +797,12 @@ class ExportService {
                 final (mainTitle, subTitle) = _splitHierarchyTitle(log, pool);
                 return [
                   _dateFormat.format(log.timestamp),
-                  mainTitle,
-                  subTitle,
-                  '${log.oldState} -> ${log.newState}',
-                  log.userName,
+                  _pdfSafe(mainTitle),
+                  _pdfSafe(subTitle),
+                  _pdfSafe('${log.oldState} -> ${log.newState}'),
+                  _pdfSafe(log.userName),
                   log.isOverride ? 'OVERRIDE' : '-',
-                  log.note.isNotEmpty ? log.note : (log.overrideReason ?? ''),
+                  _pdfSafe(log.note.isNotEmpty ? log.note : (log.overrideReason ?? '')),
                 ];
               }).toList(),
               headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: navyColor),
@@ -810,11 +834,11 @@ class ExportService {
                     : log.note.replaceFirst('Deadline adjusted to:', '').trim();
                 return [
                   _dateFormat.format(log.timestamp),
-                  mainTitle,
-                  subTitle,
-                  updatedTarget,
-                  log.userName,
-                  log.note,
+                  _pdfSafe(mainTitle),
+                  _pdfSafe(subTitle),
+                  _pdfSafe(updatedTarget),
+                  _pdfSafe(log.userName),
+                  _pdfSafe(log.note),
                 ];
               }).toList(),
               headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: navyColor),

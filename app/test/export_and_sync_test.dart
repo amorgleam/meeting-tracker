@@ -179,12 +179,15 @@ void main() {
       // Header row has Main Task (col 0) immediately followed by Subtask (col 1)
       expect(secA.rows[0][0]?.value?.toString(), 'Main Task');
       expect(secA.rows[0][1]?.value?.toString(), 'Subtask');
-      // Row 1: New Main Task; Row 2: Its Subtask; Row 3: Past-task new subtask with auto-note
+      // Row 1: New Main Task (Subtask column is '-' with no non-ASCII symbol)
       expect(secA.rows[1][0]?.value?.toString(), 'Deploy Institutional Biometric Terminals');
-      expect(secA.rows[2][0]?.value?.toString(), 'Deploy Institutional Biometric Terminals');
-      expect(secA.rows[2][1]?.value?.toString(), contains('Procure Fingerprint Readers'));
+      expect(secA.rows[1][1]?.value?.toString(), '-');
+      // Row 2: Its Subtask (Main Task column is blank so it does NOT repeat the parent main task!)
+      expect(secA.rows[2][0]?.value?.toString() ?? '', '');
+      expect(secA.rows[2][1]?.value?.toString(), 'Procure Fingerprint Readers');
+      // Row 3: Past-task new subtask shows past parent once and clean subtask title
       expect(secA.rows[3][0]?.value?.toString(), contains('Upgrade High-Security Vault Sensors'));
-      expect(secA.rows[3][1]?.value?.toString(), contains('Calibrate Thermal Sensor Array'));
+      expect(secA.rows[3][1]?.value?.toString(), 'Calibrate Thermal Sensor Array');
       expect(secA.rows[3][7]?.value?.toString(), contains('New subtask added for past meeting task'));
     });
 

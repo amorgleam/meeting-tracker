@@ -251,7 +251,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
     final members = appState.getMembers(sub.assignedMemberIds);
     final assignedText = members.isEmpty ? 'Unassigned' : members.map((m) => m.name).join(', ');
     final initStr = DateFormat('yyyy-MM-dd').format(sub.initiateDate);
-    final deadlineStr = sub.deadline != null ? DateFormat('yyyy-MM-dd').format(sub.deadline!) : '—';
+    final deadlineStr = sub.deadline != null ? DateFormat('yyyy-MM-dd').format(sub.deadline!) : '-';
     final autoNote = '[New subtask added for past meeting task "$parentTitle" (Origin: $parentOriginStr)]';
 
     return Container(
@@ -297,6 +297,13 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                     icon: const Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
                     onPressed: () => showEditTaskDialog(context, appState, sub),
                   ),
+                  if (appState.canDeleteTaskInActiveMeeting(sub))
+                    IconButton(
+                      tooltip: 'Delete Subtask Added in This Meeting',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.delete_outline, size: 17, color: InstitutionalTheme.statusEliminated),
+                      onPressed: () => _confirmDeleteActiveTask(context, appState, sub),
+                    ),
                 ],
               ),
             ],
@@ -352,7 +359,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
     final members = appState.getMembers(task.assignedMemberIds);
     final originStr = DateFormat('yyyy-MM-dd').format(task.originMeetingDate);
     final initStr = DateFormat('yyyy-MM-dd').format(task.initiateDate);
-    final deadlineStr = task.deadline != null ? DateFormat('yyyy-MM-dd').format(task.deadline!) : '—';
+    final deadlineStr = task.deadline != null ? DateFormat('yyyy-MM-dd').format(task.deadline!) : '-';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -378,6 +385,13 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
               icon: const Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
               onPressed: () => showEditTaskDialog(context, appState, task),
             ),
+            if (appState.canDeleteTaskInActiveMeeting(task))
+              IconButton(
+                tooltip: 'Delete Task Added in This Meeting',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.delete_outline, size: 17, color: InstitutionalTheme.statusEliminated),
+                onPressed: () => _confirmDeleteActiveTask(context, appState, task),
+              ),
           ],
         ),
         subtitle: Column(
@@ -422,16 +436,16 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'SUBTASKS UNDER "${task.title.toUpperCase()}":',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                  const Text(
+                    'SUBTASKS:',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                   ),
                   const SizedBox(height: 8),
                   ...subtasks.map((sub) {
                     final subMembers = appState.getMembers(sub.assignedMemberIds);
                     final subAssigned = subMembers.isEmpty ? 'Unassigned' : subMembers.map((m) => m.name).join(', ');
                     final subInit = DateFormat('yyyy-MM-dd').format(sub.initiateDate);
-                    final subDeadline = sub.deadline != null ? DateFormat('yyyy-MM-dd').format(sub.deadline!) : '—';
+                    final subDeadline = sub.deadline != null ? DateFormat('yyyy-MM-dd').format(sub.deadline!) : '-';
                     final addedInThisMeetingForCarried = isCarried && sub.meetingId == widget.meeting.id;
 
                     return Container(
@@ -453,9 +467,9 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Main Task: ${task.title}  |  Subtask: ${sub.title}',
+                                  sub.title,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: addedInThisMeetingForCarried ? const Color(0xFF92400E) : InstitutionalTheme.primaryNavy,
                                   ),
@@ -468,6 +482,13 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                                 icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
                                 onPressed: () => showEditTaskDialog(context, appState, sub),
                               ),
+                              if (appState.canDeleteTaskInActiveMeeting(sub))
+                                IconButton(
+                                  tooltip: 'Delete Subtask Added in This Meeting',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.delete_outline, size: 16, color: InstitutionalTheme.statusEliminated),
+                                  onPressed: () => _confirmDeleteActiveTask(context, appState, sub),
+                                ),
                             ],
                           ),
                           const SizedBox(height: 4),
@@ -800,6 +821,46 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
         ),
         actions: [
           OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteActiveTask(BuildContext context, AppState appState, TaskItem item) {
+    if (!appState.canDeleteTaskInActiveMeeting(item)) return;
+    final kind = item.isMainTask ? 'Main Task' : 'Subtask';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: Text(
+          'DELETE NEWLY ADDED ${kind.toUpperCase()}?',
+          style: const TextStyle(fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.bold, color: InstitutionalTheme.statusEliminated),
+        ),
+        content: Text(
+          item.isMainTask
+              ? 'Remove "${item.title}" (and any subtasks added under it) from this active meeting? Past meeting tasks remain unaffected.'
+              : 'Remove subtask "${item.title}" added during this active meeting?',
+          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              final err = appState.deleteTaskInActiveMeeting(item.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? '$kind "${item.title}" removed from active meeting.'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.statusEliminated,
+                  ),
+                );
+              }
+            },
+            child: const Text('DELETE'),
+          ),
         ],
       ),
     );

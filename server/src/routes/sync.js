@@ -355,7 +355,11 @@ async function processActivityLogMutation(log, deviceId) {
         user_id, user_name, timestamp, note, is_override, override_reason,
         created_at, updated_at, version, is_deleted, device_id
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT (id) DO UPDATE SET
+        updated_at = EXCLUDED.updated_at,
+        version = EXCLUDED.version,
+        is_deleted = EXCLUDED.is_deleted,
+        device_id = EXCLUDED.device_id;
     `, [
       log.id,
       log.task_id,

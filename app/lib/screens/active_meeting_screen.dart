@@ -535,6 +535,13 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                         onPressed: () => showEditTaskDialog(context, appState, task),
                       ),
 
+                      if (appState.canDeleteTaskInActiveMeeting(task))
+                        IconButton(
+                          tooltip: 'Delete task added in this meeting',
+                          icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated, size: 20),
+                          onPressed: () => _confirmDeleteActiveMeetingTask(context, appState, task),
+                        ),
+
                       // Note Button
                       IconButton(
                         tooltip: 'View or edit docket notes',
@@ -665,6 +672,12 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                                 icon: const Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 18),
                                 onPressed: () => showEditTaskDialog(context, appState, task),
                               ),
+                              if (appState.canDeleteTaskInActiveMeeting(task))
+                                IconButton(
+                                  tooltip: 'Delete task added in this meeting',
+                                  icon: const Icon(Icons.delete_outline, color: InstitutionalTheme.statusEliminated, size: 18),
+                                  onPressed: () => _confirmDeleteActiveMeetingTask(context, appState, task),
+                                ),
                               IconButton(
                                 icon: Badge(
                                   isLabelVisible: task.note.isNotEmpty,
@@ -791,11 +804,6 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (parentTask != null)
-                  Text(
-                    'Main Task: ${parentTask.title}',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
-                  ),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -847,6 +855,12 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
             icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
             onPressed: () => showEditTaskDialog(context, appState, subtask),
           ),
+          if (appState.canDeleteTaskInActiveMeeting(subtask))
+            IconButton(
+              tooltip: 'Delete subtask added in this meeting',
+              icon: const Icon(Icons.delete_outline, size: 16, color: InstitutionalTheme.statusEliminated),
+              onPressed: () => _confirmDeleteActiveMeetingTask(context, appState, subtask),
+            ),
           IconButton(
             icon: Icon(
               subtask.note.isNotEmpty ? Icons.comment : Icons.comment_outlined,
@@ -1243,6 +1257,54 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
               }
             },
             child: const Text('DELETE MEETING'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteActiveMeetingTask(BuildContext context, AppState appState, TaskItem item) {
+    if (!appState.canDeleteTaskInActiveMeeting(item)) return;
+    final kind = item.isMainTask ? 'Main Task' : 'Subtask';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: InstitutionalTheme.creamCard,
+        title: Text(
+          'DELETE NEWLY ADDED ${kind.toUpperCase()}?',
+          style: const TextStyle(
+            fontFamily: 'serif',
+            fontSize: 15,
+            color: InstitutionalTheme.statusEliminated,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          item.isMainTask
+              ? 'Remove "${item.title}" (and any subtasks added under it) from this active meeting?\n\nPast meeting tasks cannot be deleted and remain protected.'
+              : 'Remove subtask "${item.title}" added during this active meeting?',
+          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: InstitutionalTheme.statusEliminated,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              final err = appState.deleteTaskInActiveMeeting(item.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(err ?? '$kind "${item.title}" deleted from current meeting.'),
+                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.statusEliminated,
+                  ),
+                );
+              }
+            },
+            child: const Text('DELETE'),
           ),
         ],
       ),
