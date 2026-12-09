@@ -75,7 +75,7 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final isCompact = constraints.maxWidth < 600;
-                  const info = Column(
+                  final info = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -88,8 +88,8 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                           color: InstitutionalTheme.primaryNavy,
                         ),
                       ),
-                      SizedBox(height: 3),
-                      Text(
+                      const SizedBox(height: 3),
+                      const Text(
                         'Comprehensive log of sign-ins, member account provisioning, password updates, and docket actions',
                         style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
                       ),
@@ -112,7 +112,7 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                   }
                   return Row(
                     children: [
-                      const Expanded(child: info),
+                      Expanded(child: info),
                       const SizedBox(width: 12),
                       refreshBtn,
                     ],
@@ -176,7 +176,7 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                         value: _selectedEmailFilter,
                         isExpanded: true,
                         underline: const SizedBox(),
-                        style: const TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 12, color: InstitutionalTheme.primaryNavy, fontWeight: FontWeight.w600),
                         items: [
                           const DropdownMenuItem(
                             value: 'ALL',
@@ -269,7 +269,7 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                     children: [
                       Text(
                         item.actorName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
                       ),
                       if (item.actorEmail.isNotEmpty)
                         Text(
@@ -374,7 +374,7 @@ class _AccountActivitiesScreenState extends State<AccountActivitiesScreen> {
                 children: [
                   Text(
                     '${log.userName}  •  ${log.taskTitle}',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: InstitutionalTheme.primaryNavy),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: InstitutionalTheme.primaryNavy),
                   ),
                   const SizedBox(height: 3),
                   Text(

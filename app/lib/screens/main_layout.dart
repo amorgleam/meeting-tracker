@@ -99,10 +99,10 @@ class MainLayout extends StatelessWidget {
             appBar: InstitutionalAppBar(
               title: _getTitle(appState.selectedNavIndex, appState.activeMeeting != null, appState.isAdmin),
             ),
-            drawer: const Drawer(
+            drawer: Drawer(
               width: 280,
               backgroundColor: InstitutionalTheme.primaryNavy,
-              child: SafeArea(child: InstitutionalSidebar()),
+              child: const SafeArea(child: InstitutionalSidebar()),
             ),
             body: content,
             bottomNavigationBar: const InstitutionalBottomNav(),

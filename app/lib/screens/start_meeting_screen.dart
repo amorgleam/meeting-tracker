@@ -45,7 +45,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
+            colorScheme: ColorScheme.light(
               primary: InstitutionalTheme.primaryNavy,
               onPrimary: Colors.white,
               surface: InstitutionalTheme.creamCard,
@@ -92,9 +92,9 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
               // Institutional Header Ribbon
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: InstitutionalTheme.primaryNavy,
-                  borderRadius: BorderRadius.only(
+                  borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(3),
                     topRight: Radius.circular(3),
                   ),
@@ -108,14 +108,14 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                         border: Border.all(color: InstitutionalTheme.goldAccent, width: 1),
                         borderRadius: BorderRadius.circular(2),
                       ),
-                      child: const Icon(Icons.event_note, color: InstitutionalTheme.goldAccent, size: 24),
+                      child: Icon(Icons.event_note, color: InstitutionalTheme.goldAccent, size: 24),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'CONVENE FORMAL INSTITUTIONAL SESSION',
                             style: TextStyle(
                               fontFamily: 'serif',
@@ -125,7 +125,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                               color: InstitutionalTheme.creamBackground,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
                             'Official Record of Meeting Proceedings and Docket Management',
                             style: TextStyle(
@@ -146,7 +146,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // REQUIREMENT 1: "select the meeting date first (title and attendees optional)"
-                    const Text(
+                    Text(
                       'STEP 1: MANDATORY MEETING DATE SELECTION',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -173,13 +173,13 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.calendar_month, color: InstitutionalTheme.primaryNavy, size: 24),
+                            Icon(Icons.calendar_month, color: InstitutionalTheme.primaryNavy, size: 24),
                             const SizedBox(width: 16),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'SELECTED CONVOCATION DATE',
                                     style: TextStyle(
                                       fontSize: 10,
@@ -191,7 +191,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                                   const SizedBox(height: 3),
                                   Text(
                                     dateFormat.format(_selectedDate),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'serif',
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
@@ -227,7 +227,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                     const SizedBox(height: 24),
 
                     // STEP 2: Optional Title
-                    const Text(
+                    Text(
                       'STEP 2: SESSION TITLE (OPTIONAL)',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -241,7 +241,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                     TextField(
                       controller: _titleController,
                       style: const TextStyle(fontSize: 14),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'e.g. Regular Session of the Executive Committee, Annual Statutory Review...',
                         prefixIcon: Icon(Icons.edit_note, color: InstitutionalTheme.primaryNavy),
                       ),
@@ -258,7 +258,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        const Text(
+                        Text(
                           'STEP 3: ATTENDING MEMBERS (OPTIONAL)',
                           style: TextStyle(
                             fontFamily: 'serif',
@@ -352,7 +352,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                             attendeeIds: _selectedAttendeeIds.toList(),
                           );
                         },
-                        icon: const Icon(Icons.gavel, color: InstitutionalTheme.goldAccent, size: 20),
+                        icon: Icon(Icons.gavel, color: InstitutionalTheme.goldAccent, size: 20),
                         label: const Text(
                           'CONVENE MEETING & OPEN DOCKET',
                           style: TextStyle(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:excel/excel.dart';
 import 'package:pdf/pdf.dart';
@@ -15,6 +16,7 @@ import '../models/member_model.dart';
 import '../models/activity_log_model.dart';
 import '../models/app_settings_model.dart';
 import '../state/app_state.dart';
+import '../screens/pdf_preview_screen.dart';
 
 class _ExportRowSpec {
   final TaskItem task;
@@ -602,8 +604,9 @@ class ExportService {
     return await _saveFile(filename: filename, bytes: bytes, ext: 'xlsx', mimeType: MimeType.microsoftExcel);
   }
 
-  /// Exports the meeting proceedings to formal Institutional PDF
+  /// Exports the meeting proceedings to formal Institutional PDF (with interactive Preview, Share & Download)
   static Future<void> exportMeetingToPdf({
+    BuildContext? context,
     required Meeting meeting,
     required List<TaskItem> newTasks,
     List<TaskItem> newSubtasksForPastTasks = const [],
@@ -850,9 +853,13 @@ class ExportService {
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Meeting_Proceedings_$meetingDateStr.pdf',
+    final navigator = context != null ? Navigator.of(context) : null;
+    final pdfBytes = await pdf.save();
+    await _presentPdfPreviewOrPrint(
+      navigator: navigator,
+      title: 'Meeting Proceedings Preview',
+      filename: 'Meeting_Proceedings_$meetingDateStr.pdf',
+      bytes: pdfBytes,
     );
   }
 
@@ -937,6 +944,7 @@ class ExportService {
   }
 
   static Future<void> exportTaskLedgerToPdf({
+    BuildContext? context,
     required List<TaskItem> tasks,
     List<TaskItem> allTasks = const [],
     required List<Member> members,
@@ -1008,9 +1016,13 @@ class ExportService {
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Task_Ledger_${_dateOnlyFormat.format(DateTime.now())}.pdf',
+    final navigator = context != null ? Navigator.of(context) : null;
+    final pdfBytes = await pdf.save();
+    await _presentPdfPreviewOrPrint(
+      navigator: navigator,
+      title: 'Task Ledger PDF Preview',
+      filename: 'Task_Ledger_${_dateOnlyFormat.format(DateTime.now())}.pdf',
+      bytes: pdfBytes,
     );
   }
 
@@ -1162,6 +1174,7 @@ class ExportService {
   }
 
   static Future<void> exportReportToPdf({
+    BuildContext? context,
     required int months,
     required List<TaskItem> periodTasks,
     List<TaskItem> allTasks = const [],
@@ -1313,9 +1326,49 @@ class ExportService {
       ),
     );
 
+    final navigator = context != null ? Navigator.of(context) : null;
+    final pdfBytes = await pdf.save();
+    await _presentPdfPreviewOrPrint(
+      navigator: navigator,
+      title: 'Executive Audit Report Preview',
+      filename: 'Audit_Report_${months}M_${_dateOnlyFormat.format(DateTime.now())}.pdf',
+      bytes: pdfBytes,
+    );
+  }
+
+  static Future<void> _presentPdfPreviewOrPrint({
+    required NavigatorState? navigator,
+    required String title,
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    if (navigator != null && navigator.mounted) {
+      await navigator.push(
+        MaterialPageRoute(
+          builder: (_) => PdfPreviewScreen(
+            title: title,
+            filename: filename,
+            pdfBytes: bytes,
+          ),
+        ),
+      );
+      return;
+    }
     await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Audit_Report_${months}M_${_dateOnlyFormat.format(DateTime.now())}.pdf',
+      onLayout: (PdfPageFormat format) async => bytes,
+      name: filename,
+    );
+  }
+
+  static Future<String> downloadPdfBytes({
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    return await _saveFile(
+      filename: filename,
+      bytes: bytes,
+      ext: 'pdf',
+      mimeType: MimeType.pdf,
     );
   }
 

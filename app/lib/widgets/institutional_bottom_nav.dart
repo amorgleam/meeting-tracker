@@ -19,7 +19,7 @@ class InstitutionalBottomNav extends StatelessWidget {
     final currentIndex = _getMobileTabIndex(appState.selectedNavIndex);
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: InstitutionalTheme.primaryNavy,
         border: Border(
           top: BorderSide(color: InstitutionalTheme.goldDark, width: 1.5),

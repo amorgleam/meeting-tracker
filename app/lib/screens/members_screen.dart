@@ -33,7 +33,7 @@ class MembersScreen extends StatelessWidget {
                   final info = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'INSTITUTIONAL MEMBERS ROSTER',
                         style: TextStyle(
                           fontFamily: 'serif',
@@ -238,19 +238,19 @@ class MembersScreen extends StatelessWidget {
                     ),
                     child: Text(
                       '$assignedCount Tasks Assigned',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                     ),
                   ),
                   if (appState.isAdmin) ...[
                     IconButton(
                       tooltip: 'Edit Member / Reset Password',
-                      icon: const Icon(Icons.edit, size: 18, color: InstitutionalTheme.primaryNavy),
+                      icon: Icon(Icons.edit, size: 18, color: InstitutionalTheme.primaryNavy),
                       onPressed: () => _showMemberDialog(context, appState, existing: member),
                     ),
                     if (!isPastList) ...[
                       IconButton(
                         tooltip: 'Change Member Password (Admin Only)',
-                        icon: const Icon(Icons.vpn_key_outlined, size: 18, color: InstitutionalTheme.goldDark),
+                        icon: Icon(Icons.vpn_key_outlined, size: 18, color: InstitutionalTheme.goldDark),
                         onPressed: () => _showResetPasswordDialog(context, appState, member),
                       ),
                       IconButton(
@@ -331,7 +331,7 @@ class MembersScreen extends StatelessWidget {
                 children: [
                   Text(
                     existing == null ? 'ENROLL INSTITUTIONAL MEMBER & ACCOUNT' : 'EDIT MEMBER RECORD & CREDENTIALS',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'serif',
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -465,7 +465,7 @@ class MembersScreen extends StatelessWidget {
           backgroundColor: InstitutionalTheme.creamCard,
           title: Text(
             'SET PASSWORD: ${member.name.toUpperCase()}',
-            style: const TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.primaryNavy),
+            style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.primaryNavy),
           ),
           content: SizedBox(
             width: 400,
@@ -526,7 +526,7 @@ class MembersScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: InstitutionalTheme.creamCard,
-        title: const Text(
+        title: Text(
           'MOVE TO PAST MEMBERS?',
           style: TextStyle(fontFamily: 'serif', color: InstitutionalTheme.primaryNavy, fontSize: 16),
         ),

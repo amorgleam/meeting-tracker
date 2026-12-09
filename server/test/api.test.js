@@ -333,6 +333,34 @@ test('Admin can provision Member account, change passwords, and view Account Act
   const listAfterUndo = await (await fetch(`${baseUrl}/api/v1/meetings`)).json();
   assert.equal(listAfterUndo.some(m => m.id === m2.id), true);
 
+  // 8b. Only Admin can update global theme color & letterhead; all users receive it via GET /api/v1/settings
+  const memberBrandRes = await fetch(`${baseUrl}/api/v1/settings/branding`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${memberToken}` },
+    body: JSON.stringify({ primary_color_hex: '#6B1724', accent_color_hex: '#C5A059' })
+  });
+  assert.equal(memberBrandRes.status, 403);
+
+  const adminBrandRes = await fetch(`${baseUrl}/api/v1/settings/branding`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      primary_color_hex: '#6B1724',
+      accent_color_hex: '#C5A059',
+      theme_palette_name: 'Heritage Burgundy & Warm Gold',
+      organization_name: 'NOON INSTITUTE',
+      enable_letterhead: true,
+      letterhead_base64: 'QUJDRA=='
+    })
+  });
+  assert.equal(adminBrandRes.status, 200);
+
+  const fetchedSettings = await (await fetch(`${baseUrl}/api/v1/settings`)).json();
+  assert.equal(fetchedSettings.branding_configured, true);
+  assert.equal(fetchedSettings.branding.primary_color_hex, '#6B1724');
+  assert.equal(fetchedSettings.branding.organization_name, 'NOON INSTITUTE');
+  assert.equal(fetchedSettings.branding.letterhead_base64, 'QUJDRA==');
+
   // 9. Admin archiving member disables login, restoring re-enables
   const archDenied = await fetch(`${baseUrl}/api/v1/auth/accounts/${memberUser.id}/status`, {
     method: 'PUT',

@@ -42,9 +42,9 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.meeting_room_outlined, size: 48, color: InstitutionalTheme.primaryNavy),
+              Icon(Icons.meeting_room_outlined, size: 48, color: InstitutionalTheme.primaryNavy),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'NO ACTIVE MEETING IN SESSION',
                 style: TextStyle(
                   fontFamily: 'serif',
@@ -135,7 +135,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                           child: Text(
                             dateFormat.format(meeting.meetingDate),
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'serif',
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -385,13 +385,13 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.history_toggle_off, size: 14, color: InstitutionalTheme.goldDark),
+                  Icon(Icons.history_toggle_off, size: 14, color: InstitutionalTheme.goldDark),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'CARRIED FORWARD FROM SESSION $originDateStr (UNRESOLVED PAST DOCKET)',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         color: InstitutionalTheme.goldDark,
@@ -434,7 +434,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                           children: [
                             Text(
                               task.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'serif',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -492,7 +492,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                                   ),
                                   child: Text(
                                     '${subtasks.length} Subtasks',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                   ),
                                 ),
                               ],
@@ -531,7 +531,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                       // Edit All Details Button
                       IconButton(
                         tooltip: 'Edit task details (Assignees, Deadline, Notes)',
-                        icon: const Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 20),
+                        icon: Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 20),
                         onPressed: () => showEditTaskDialog(context, appState, task),
                       ),
 
@@ -603,7 +603,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                           Expanded(
                             child: Text(
                               task.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'serif',
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
@@ -661,7 +661,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                             ),
                             child: Text(
                               '${subtasks.length} Subtasks',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                             ),
                           ),
                           Row(
@@ -669,7 +669,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                             children: [
                               IconButton(
                                 tooltip: 'Edit task details',
-                                icon: const Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 18),
+                                icon: Icon(Icons.edit_outlined, color: InstitutionalTheme.primaryNavy, size: 18),
                                 onPressed: () => showEditTaskDialog(context, appState, task),
                               ),
                               if (appState.canDeleteTaskInActiveMeeting(task))
@@ -739,7 +739,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'SUBTASKS REGISTER:',
                         style: TextStyle(
                           fontSize: 11,
@@ -852,7 +852,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
           ),
           IconButton(
             tooltip: 'Edit Subtask Details',
-            icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
+            icon: Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
             onPressed: () => showEditTaskDialog(context, appState, subtask),
           ),
           if (appState.canDeleteTaskInActiveMeeting(subtask))
@@ -962,12 +962,12 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3), side: const BorderSide(color: InstitutionalTheme.borderLedger)),
           title: Row(
             children: [
-              const Icon(Icons.alarm, color: InstitutionalTheme.primaryNavy, size: 20),
+              Icon(Icons.alarm, color: InstitutionalTheme.primaryNavy, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'ADJUST DOCKET DEADLINE: ${task.title}',
-                  style: const TextStyle(fontFamily: 'serif', fontSize: 14, color: InstitutionalTheme.primaryNavy),
+                  style: TextStyle(fontFamily: 'serif', fontSize: 14, color: InstitutionalTheme.primaryNavy),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1018,7 +1018,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'RECORD NEW MAIN DOCKET TASK',
                     style: TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                   ),
@@ -1042,7 +1042,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                     onDeadlineChanged: (d) => setDialogState(() => selectedDeadline = d),
                   ),
                   const SizedBox(height: 14),
-                  const Text('ASSIGN TO MEMBERS:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                  Text('ASSIGN TO MEMBERS:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -1123,7 +1123,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'RECORD SUBTASK COMPONENT',
                     style: TextStyle(fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                   ),
@@ -1141,7 +1141,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                     onDeadlineChanged: (d) => setDialogState(() => selectedDeadline = d),
                   ),
                   const SizedBox(height: 14),
-                  const Text('ASSIGN SUBTASK TO:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                  Text('ASSIGN SUBTASK TO:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -1206,7 +1206,7 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: InstitutionalTheme.creamCard,
-        title: const Text('ADJOURN FORMAL SESSION?', style: TextStyle(fontFamily: 'serif', color: InstitutionalTheme.primaryNavy)),
+        title: Text('ADJOURN FORMAL SESSION?', style: TextStyle(fontFamily: 'serif', color: InstitutionalTheme.primaryNavy)),
         content: const Text(
           'Adjourning this session will seal the meeting proceedings and archive unresolved tasks for carry-forward into future meetings.',
         ),

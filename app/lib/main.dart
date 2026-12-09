@@ -28,11 +28,17 @@ class MeetingTrackerApp extends StatelessWidget {
       ],
       child: Consumer<AppState>(
         builder: (context, appState, child) {
+          final themeData = InstitutionalTheme.getTheme(appState.settings);
+          final themeKey = ValueKey(
+            '${appState.settings.primaryColorHex}|${appState.settings.accentColorHex}',
+          );
           return MaterialApp(
             title: 'Institutional Meeting Tracker',
             debugShowCheckedModeBanner: false,
-            theme: InstitutionalTheme.getTheme(appState.settings),
-            home: appState.isAuthenticated ? const MainLayout() : const LoginScreen(),
+            theme: themeData,
+            home: appState.isAuthenticated
+                ? MainLayout(key: themeKey)
+                : LoginScreen(key: themeKey),
           );
         },
       ),

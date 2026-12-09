@@ -54,22 +54,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
               // Header
               Container(
                 padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 18),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: InstitutionalTheme.primaryNavy,
-                  borderRadius: BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
+                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isCompact = constraints.maxWidth < 560;
-                    const titleRow = Row(
+                    final titleRow = Row(
                       children: [
                         Icon(Icons.assessment, color: InstitutionalTheme.goldAccent, size: 24),
-                        SizedBox(width: 12),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              const Text(
                                 'EXECUTIVE STATISTICAL & PROGRESS AUDIT REPORT',
                                 style: TextStyle(
                                   fontFamily: 'serif',
@@ -79,7 +79,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   color: InstitutionalTheme.creamBackground,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
                                 'Institutional Performance Metrics, Member Workload and Docket Velocity',
                                 style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
@@ -120,7 +120,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                     return Row(
                       children: [
-                        const Expanded(child: titleRow),
+                        Expanded(child: titleRow),
                         const SizedBox(width: 12),
                         exportButton,
                       ],
@@ -140,7 +140,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // PERIOD SELECTOR (Wraps cleanly on mobile)
-                    const Text(
+                    Text(
                       'AUDIT TIMEFRAME:',
                       style: TextStyle(fontFamily: 'serif', fontSize: 13, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                     ),
@@ -215,7 +215,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(height: 18),
 
                     // MEMBER WORKLOAD REGISTER
-                    const Text(
+                    Text(
                       'MEMBER WORKLOAD & PERFORMANCE LEDGER',
                       style: TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                     ),
@@ -294,7 +294,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         Expanded(
                           child: Text(
                             'LONG-PENDING DOCKET ITEMS (> 14 DAYS UNRESOLVED) - ${longPendingTasks.length} ENTRIES',
-                            style: const TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                            style: TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                           ),
                         ),
                       ],
@@ -338,7 +338,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   final titleBlock = Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(task.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                                      Text(task.title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
                                       Text('Originated in session: $originStr', style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted)),
                                     ],
                                   );
@@ -426,10 +426,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 border: Border.all(color: InstitutionalTheme.goldAccent),
                 borderRadius: BorderRadius.circular(2),
               ),
-              child: const Icon(Icons.assessment, color: InstitutionalTheme.goldDark, size: 20),
+              child: Icon(Icons.assessment, color: InstitutionalTheme.goldDark, size: 20),
             ),
             const SizedBox(width: 10),
-            Text('EXPORT $months-MONTH AUDIT REPORT', style: const TextStyle(fontFamily: 'serif', fontSize: 16, color: InstitutionalTheme.primaryNavy)),
+            Text('EXPORT $months-MONTH AUDIT REPORT', style: TextStyle(fontFamily: 'serif', fontSize: 16, color: InstitutionalTheme.primaryNavy)),
           ],
         ),
         content: Column(
@@ -488,6 +488,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   final appState = context.read<AppState>();
                   final expandedPeriod = appState.expandMainTasksWithSubtasks(periodTasks);
                   await ExportService.exportReportToPdf(
+                    context: context,
                     months: months,
                     periodTasks: expandedPeriod,
                     allTasks: appState.tasks,
@@ -525,7 +526,7 @@ class _TableHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Text(
         text,
-        style: const TextStyle(fontFamily: 'serif', fontSize: 11.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy, letterSpacing: 0.5),
+        style: TextStyle(fontFamily: 'serif', fontSize: 11.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy, letterSpacing: 0.5),
       ),
     );
   }

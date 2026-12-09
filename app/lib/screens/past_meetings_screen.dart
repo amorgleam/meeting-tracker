@@ -30,7 +30,7 @@ class PastMeetingsScreen extends StatelessWidget {
                 final headerInfo = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'ARCHIVE OF PAST INSTITUTIONAL SESSIONS',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -125,7 +125,7 @@ class PastMeetingsScreen extends StatelessWidget {
                                   children: [
                                     Text(
                                       meeting.title.isNotEmpty ? meeting.title : 'Institutional Session',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'serif',
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
@@ -207,11 +207,11 @@ class PastMeetingsScreen extends StatelessWidget {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.calendar_today, size: 13, color: InstitutionalTheme.goldDark),
+                                          Icon(Icons.calendar_today, size: 13, color: InstitutionalTheme.goldDark),
                                           const SizedBox(width: 6),
                                           Text(
                                             '${DateFormat('MMM d, yyyy').format(meeting.meetingDate).toUpperCase()} • ${DateFormat('EEEE').format(meeting.meetingDate)}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontFamily: 'serif',
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
@@ -249,11 +249,11 @@ class PastMeetingsScreen extends StatelessWidget {
                                       children: [
                                         Text(
                                           DateFormat('yyyy').format(meeting.meetingDate),
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
                                         ),
                                         Text(
                                           DateFormat('MMM d').format(meeting.meetingDate).toUpperCase(),
-                                          style: const TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w800, color: InstitutionalTheme.primaryNavy),
+                                          style: TextStyle(fontFamily: 'serif', fontSize: 16, fontWeight: FontWeight.w800, color: InstitutionalTheme.primaryNavy),
                                         ),
                                         Text(
                                           DateFormat('EEEE').format(meeting.meetingDate),

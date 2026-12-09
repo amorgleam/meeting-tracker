@@ -56,14 +56,14 @@ class _NoteDialogState extends State<NoteDialog> {
                     border: Border.all(color: InstitutionalTheme.goldAccent, width: 1),
                     borderRadius: BorderRadius.circular(2),
                   ),
-                  child: const Icon(Icons.description_outlined, color: InstitutionalTheme.goldDark, size: 20),
+                  child: Icon(Icons.description_outlined, color: InstitutionalTheme.goldDark, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'INSTITUTIONAL DOCKET NOTE',
                         style: TextStyle(
                           fontFamily: 'serif',
@@ -87,7 +87,7 @@ class _NoteDialogState extends State<NoteDialog> {
             const SizedBox(height: 14),
             const Divider(),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'SECRETARIAT OBSERVATIONS & PROGRESS NOTES:',
               style: TextStyle(
                 fontSize: 11,

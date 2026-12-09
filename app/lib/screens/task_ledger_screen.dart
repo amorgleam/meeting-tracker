@@ -89,7 +89,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                   children: [
                     Text(
                       widget.title.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'serif',
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -144,7 +144,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   ),
                   onPressed: () => _showExportLedgerDialog(context, filteredTasks, appState.members),
-                  icon: const Icon(Icons.download, size: 16, color: InstitutionalTheme.goldAccent),
+                  icon: Icon(Icons.download, size: 16, color: InstitutionalTheme.goldAccent),
                   label: const Text('EXPORT LEDGER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
                 );
 
@@ -329,7 +329,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                             children: [
                               Text(
                                 task.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'serif',
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
@@ -369,11 +369,11 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                       const Text('Unassigned', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic)),
                                     Text(
                                       'Subtasks: $completedSubs / ${subtasks.length} Done',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                     ),
                                     InkWell(
                                       onTap: () => showEditTaskDialog(context, appState, task),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.edit_outlined,
                                         size: 18,
                                         color: InstitutionalTheme.primaryNavy,
@@ -437,7 +437,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                     ),
                                     const SizedBox(height: 8),
                                   ],
-                                  const Text(
+                                  Text(
                                     'SUBTASKS BREAKDOWN:',
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                   ),
@@ -451,7 +451,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                         padding: const EdgeInsets.symmetric(vertical: 4),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.arrow_right, size: 18, color: InstitutionalTheme.primaryNavy),
+                                            Icon(Icons.arrow_right, size: 18, color: InstitutionalTheme.primaryNavy),
                                             Expanded(
                                               child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,7 +480,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                                             ),
                                             IconButton(
                                               tooltip: 'Edit Subtask Details',
-                                              icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
+                                              icon: Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
                                               onPressed: () => showEditTaskDialog(context, appState, sub),
                                             ),
                                             if (appState.canDeleteTaskInActiveMeeting(sub))
@@ -522,10 +522,10 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
             borderRadius: BorderRadius.circular(4),
             side: const BorderSide(color: InstitutionalTheme.borderLedger, width: 1.5),
           ),
-          title: const Row(
+          title: Row(
             children: [
               Icon(Icons.lock_clock_outlined, color: InstitutionalTheme.primaryNavy, size: 22),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Text('MEETING SESSION REQUIRED', style: TextStyle(fontFamily: 'serif', fontSize: 16, color: InstitutionalTheme.primaryNavy)),
             ],
           ),
@@ -558,7 +558,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'UPDATE DOCKET TASK STATE',
               style: TextStyle(fontFamily: 'serif', fontSize: 14, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
             ),
@@ -629,10 +629,10 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                 border: Border.all(color: InstitutionalTheme.goldAccent),
                 borderRadius: BorderRadius.circular(2),
               ),
-              child: const Icon(Icons.download, color: InstitutionalTheme.goldDark, size: 20),
+              child: Icon(Icons.download, color: InstitutionalTheme.goldDark, size: 20),
             ),
             const SizedBox(width: 10),
-            const Text('EXPORT INSTITUTIONAL LEDGER', style: TextStyle(fontFamily: 'serif', fontSize: 16, color: InstitutionalTheme.primaryNavy)),
+            Text('EXPORT INSTITUTIONAL LEDGER', style: TextStyle(fontFamily: 'serif', fontSize: 16, color: InstitutionalTheme.primaryNavy)),
           ],
         ),
         content: Column(
@@ -689,6 +689,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                   final appState = context.read<AppState>();
                   final expanded = appState.expandMainTasksWithSubtasks(tasks);
                   await ExportService.exportTaskLedgerToPdf(
+                    context: context,
                     tasks: expanded,
                     allTasks: appState.tasks,
                     members: members,

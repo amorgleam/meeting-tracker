@@ -1,3 +1,4 @@
+import 'dart:ui' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meeting_tracker/models/member_model.dart';
 import 'package:meeting_tracker/models/meeting_model.dart';
@@ -6,6 +7,7 @@ import 'package:meeting_tracker/models/activity_log_model.dart';
 import 'package:meeting_tracker/models/app_settings_model.dart';
 import 'package:meeting_tracker/models/user_account_model.dart';
 import 'package:meeting_tracker/state/app_state.dart';
+import 'package:meeting_tracker/theme/institutional_theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -258,6 +260,27 @@ void main() {
       appState.restoreMember(bobMember.id);
       expect(appState.activeMembers.any((m) => m.id == bobMember.id), isTrue);
       expect(appState.pastMembers.any((m) => m.id == bobMember.id), isFalse);
+
+      // Admin theme color updates apply dynamically across InstitutionalTheme; Member cannot alter theme color
+      appState.updateSettings(appState.settings.copyWith(primaryColorHex: '#6B1724', accentColorHex: '#C5A059'));
+      expect(appState.settings.primaryColorHex, '#6B1724');
+      expect(InstitutionalTheme.primaryNavy, const Color(0xFF6B1724));
+
+      // Sign out keeps saved login mail/username & passcode ready for reuse
+      await appState.signOut();
+      expect(appState.savedLoginIdentifier, 'admin');
+      expect(appState.savedLoginPasscode, 'Admin@123');
+
+      await appState.signIn('bob', 'BobPassword1', rememberCredentials: true);
+      expect(appState.isAdmin, isFalse);
+      appState.updateSettings(appState.settings.copyWith(primaryColorHex: '#1B4332'));
+      expect(appState.settings.primaryColorHex, '#6B1724'); // Unchanged for Member!
+
+      // Reset default theme after test
+      await appState.signOut();
+      expect(appState.savedLoginIdentifier, 'bob');
+      expect(appState.savedLoginPasscode, 'BobPassword1');
+      InstitutionalTheme.applySettings(AppSettings());
     });
   });
 }

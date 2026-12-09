@@ -56,11 +56,11 @@ class DeadlineBadge extends StatelessWidget {
                   border: Border.all(color: InstitutionalTheme.borderLedger, style: BorderStyle.solid),
                   borderRadius: BorderRadius.circular(2),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.alarm_add, size: 11, color: InstitutionalTheme.primaryNavy),
-                    SizedBox(width: 3),
+                    const SizedBox(width: 3),
                     Text(
                       '+ Set Deadline',
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),

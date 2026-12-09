@@ -36,12 +36,12 @@ void showEditTaskDialog(BuildContext context, AppState appState, TaskItem task) 
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.edit_note, color: InstitutionalTheme.primaryNavy, size: 22),
+                    Icon(Icons.edit_note, color: InstitutionalTheme.primaryNavy, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         task.isMainTask ? 'EDIT MAIN TASK DETAILS' : 'EDIT SUBTASK DETAILS',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'serif',
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -63,7 +63,7 @@ void showEditTaskDialog(BuildContext context, AppState appState, TaskItem task) 
                     ),
                     child: Text(
                       'MAIN TASK: ${parentTask.title}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: InstitutionalTheme.primaryNavy,
@@ -96,7 +96,7 @@ void showEditTaskDialog(BuildContext context, AppState appState, TaskItem task) 
                   onDeadlineChanged: (d) => setDialogState(() => selectedDeadline = d),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'ASSIGNED PERSONS:',
                   style: TextStyle(
                     fontSize: 11,

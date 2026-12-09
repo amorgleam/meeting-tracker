@@ -59,7 +59,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
         actions: [
           IconButton(
             tooltip: 'Export Meeting Proceedings (Excel/PDF)',
-            icon: const Icon(Icons.download, color: InstitutionalTheme.goldAccent),
+            icon: Icon(Icons.download, color: InstitutionalTheme.goldAccent),
             onPressed: () => _showExportMeetingDialog(
               context: context,
               appState: appState,
@@ -115,7 +115,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                       const SizedBox(height: 6),
                       Text(
                         meeting.title.isNotEmpty ? meeting.title : 'Official Institutional Session',
-                        style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                        style: TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                       ),
                       if (meeting.notes.isNotEmpty) ...[
                         const SizedBox(height: 4),
@@ -136,7 +136,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                     children: [
                       Text(
                         '${meeting.attendeeMemberIds.length}',
-                        style: const TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
+                        style: TextStyle(fontFamily: 'serif', fontSize: 19, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                       ),
                       const Text('Attendees', style: TextStyle(fontSize: 10.5, color: InstitutionalTheme.textMuted)),
                     ],
@@ -294,7 +294,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   IconButton(
                     tooltip: 'Edit Subtask Details',
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
+                    icon: Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
                     onPressed: () => showEditTaskDialog(context, appState, sub),
                   ),
                   if (appState.canDeleteTaskInActiveMeeting(sub))
@@ -375,14 +375,14 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
             Expanded(
               child: Text(
                 'Main Task: ${task.title}',
-                style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
+                style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
               ),
             ),
             StatusChip(status: task.status, isOverridden: task.isOverridden),
             IconButton(
               tooltip: 'Edit Main Task Details',
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
+              icon: Icon(Icons.edit_outlined, size: 17, color: InstitutionalTheme.primaryNavy),
               onPressed: () => showEditTaskDialog(context, appState, task),
             ),
             if (appState.canDeleteTaskInActiveMeeting(task))
@@ -401,7 +401,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
             if (isCarried)
               Text(
                 'Carried from session date: $originStr',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.goldDark),
               ),
             Wrap(
               spacing: 12,
@@ -412,7 +412,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   style: const TextStyle(fontSize: 11.5, color: InstitutionalTheme.textDark),
                 ),
                 Text('Initiated: $initStr', style: const TextStyle(fontSize: 11.5, color: InstitutionalTheme.textMuted)),
-                Text('Deadline: $deadlineStr', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: InstitutionalTheme.primaryNavy)),
+                Text('Deadline: $deadlineStr', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: InstitutionalTheme.primaryNavy)),
               ],
             ),
             if (task.description.isNotEmpty)
@@ -436,7 +436,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'SUBTASKS:',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                   ),
@@ -463,7 +463,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.subdirectory_arrow_right, size: 15, color: InstitutionalTheme.primaryNavy),
+                              Icon(Icons.subdirectory_arrow_right, size: 15, color: InstitutionalTheme.primaryNavy),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -479,7 +479,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                               IconButton(
                                 tooltip: 'Edit Subtask Details',
                                 visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
+                                icon: Icon(Icons.edit_outlined, size: 16, color: InstitutionalTheme.primaryNavy),
                                 onPressed: () => showEditTaskDialog(context, appState, sub),
                               ),
                               if (appState.canDeleteTaskInActiveMeeting(sub))
@@ -498,7 +498,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                             children: [
                               Text('Assigned: $subAssigned', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: InstitutionalTheme.textDark)),
                               Text('Initiated: $subInit', style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted)),
-                              Text('Deadline: $subDeadline', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: InstitutionalTheme.primaryNavy)),
+                              Text('Deadline: $subDeadline', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: InstitutionalTheme.primaryNavy)),
                             ],
                           ),
                           if (sub.description.isNotEmpty)
@@ -567,7 +567,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   border: Border.all(color: InstitutionalTheme.borderLedger),
                   borderRadius: BorderRadius.circular(2),
                 ),
-                child: Text(timeStr, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                child: Text(timeStr, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -576,7 +576,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   children: [
                     Text(
                       log.taskTitle,
-                      style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                      style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
                     ),
                     const SizedBox(height: 5),
                     Wrap(
@@ -662,7 +662,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   children: [
                     Text(
                       log.taskTitle,
-                      style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                      style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 13, color: InstitutionalTheme.primaryNavy),
                     ),
                     const SizedBox(height: 5),
                     Wrap(
@@ -727,10 +727,10 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                 border: Border.all(color: InstitutionalTheme.goldAccent),
                 borderRadius: BorderRadius.circular(2),
               ),
-              child: const Icon(Icons.download, color: InstitutionalTheme.goldDark, size: 20),
+              child: Icon(Icons.download, color: InstitutionalTheme.goldDark, size: 20),
             ),
             const SizedBox(width: 10),
-            const Flexible(
+            Flexible(
               child: Text(
                 'EXPORT MEETING PROCEEDINGS',
                 style: TextStyle(fontFamily: 'serif', fontSize: 15.5, color: InstitutionalTheme.primaryNavy),
@@ -797,6 +797,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                   Navigator.of(ctx).pop();
                   try {
                     await ExportService.exportMeetingToPdf(
+                      context: context,
                       meeting: meeting,
                       newTasks: expandedNewTasks,
                       newSubtasksForPastTasks: newSubtasksForPast,

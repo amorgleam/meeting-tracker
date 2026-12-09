@@ -50,7 +50,7 @@ class BlockedDialog extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -64,7 +64,7 @@ class BlockedDialog extends StatelessWidget {
                           letterSpacing: 0.5,
                         ),
                       ),
-                      Text(
+                      const Text(
                         'Institutional Governance & Workflow Rule Compliance',
                         style: TextStyle(
                           fontSize: 12,
@@ -103,7 +103,7 @@ class BlockedDialog extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'INCOMPLETE SUBTASKS (${openSubtasks.length}):',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,

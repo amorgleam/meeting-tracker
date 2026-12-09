@@ -68,11 +68,11 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             border: Border.all(color: InstitutionalTheme.borderLedger),
             borderRadius: BorderRadius.circular(3),
           ),
-          child: const Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.lock_outline, size: 36, color: InstitutionalTheme.primaryNavy),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 'ADMINISTRATOR ACCESS REQUIRED',
                 style: TextStyle(
@@ -82,8 +82,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   color: InstitutionalTheme.primaryNavy,
                 ),
               ),
-              SizedBox(height: 8),
-              Text(
+              const SizedBox(height: 8),
+              const Text(
                 'Settings, theme customization, letterhead branding, and server configuration are restricted to the Admin account.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
@@ -107,19 +107,19 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
               // Header
               Container(
                 padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 18),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: InstitutionalTheme.primaryNavy,
-                  borderRadius: BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
+                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(3)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.admin_panel_settings, color: InstitutionalTheme.goldAccent, size: 26),
-                    SizedBox(width: 14),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'ADMINISTRATIVE GOVERNANCE & PROTOCOL CONFIGURATION',
                             style: TextStyle(
                               fontFamily: 'serif',
@@ -129,7 +129,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                               color: InstitutionalTheme.creamBackground,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
                             'Enforce institutional rules, synchronization endpoints and role authorizations',
                             style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.goldLight),
@@ -152,7 +152,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // REQUIREMENT 7: MAIN TASK COMPLETION RULE
-                    const Text(
+                    Text(
                       'MAIN TASK COMPLETION RULE',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -190,7 +190,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                   if (val != null) appState.updateCompletionRule(val);
                                 }
                               : null,
-                          title: const Text(
+                          title: Text(
                             'MODE A: STRICT (DEFAULT INSTITUTIONAL MANDATE)',
                             style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                           ),
@@ -226,7 +226,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                   if (val != null) appState.updateCompletionRule(val);
                                 }
                               : null,
-                          title: const Text(
+                          title: Text(
                             'MODE B: RELAXED (PERMISSIVE RESOLUTION)',
                             style: TextStyle(fontFamily: 'serif', fontSize: 13.5, fontWeight: FontWeight.w700, color: InstitutionalTheme.primaryNavy),
                           ),
@@ -284,7 +284,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       const SizedBox(height: 24),
 
                       // ADMIN ACCOUNT PASSWORD CONTROL (STRICTLY ADMIN ONLY)
-                      const Text(
+                      Text(
                         'ADMINISTRATOR PASSWORD & ACCOUNT SECURITY',
                         style: TextStyle(
                           fontFamily: 'serif',
@@ -384,7 +384,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     const SizedBox(height: 24),
 
                     // INSTITUTIONAL THEME COLOR PALETTE
-                    const Text(
+                    Text(
                       'INSTITUTIONAL THEME COLOR PALETTE',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -546,7 +546,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       const SizedBox(height: 24),
 
                       // ORGANIZATION LETTERHEAD & PDF BRANDING (ADMIN ONLY - HIDDEN FROM MEMBERS)
-                      const Text(
+                      Text(
                       'OFFICIAL ORGANIZATION LETTERHEAD & PDF BANNER',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -623,7 +623,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             Expanded(child: subField),
                             const SizedBox(width: 12),
                             IconButton(
-                              icon: const Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
+                              icon: Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
                               tooltip: 'Save Header Titles',
                               onPressed: saveHeaders,
                             ),
@@ -648,7 +648,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
+                                Text(
                                   'LETTERHEAD BANNER PREVIEW',
                                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
                                 ),
@@ -775,10 +775,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                               icon: const Icon(Icons.upload_file, size: 16),
                               label: const Text('UPLOAD LETTERHEAD'),
                             );
-                            const infoRow = Row(
+                            final infoRow = Row(
                               children: [
-                                Icon(Icons.image_outlined, size: 32, color: InstitutionalTheme.textMuted),
-                                SizedBox(width: 12),
+                                const Icon(Icons.image_outlined, size: 32, color: InstitutionalTheme.textMuted),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -787,8 +787,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                         'No Letterhead Uploaded',
                                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: InstitutionalTheme.primaryNavy),
                                       ),
-                                      SizedBox(height: 2),
-                                      Text(
+                                      const SizedBox(height: 2),
+                                      const Text(
                                         'Upload a high-resolution PNG or JPG header graphic to brand your PDF outputs.',
                                         style: TextStyle(fontSize: 11.5, color: InstitutionalTheme.textBody),
                                       ),
@@ -809,7 +809,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                             }
                             return Row(
                               children: [
-                                const Expanded(child: infoRow),
+                                Expanded(child: infoRow),
                                 const SizedBox(width: 12),
                                 uploadBtn,
                               ],
@@ -824,7 +824,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     const SizedBox(height: 24),
 
                     // SERVER AND SYNC CONFIGURATION
-                    const Text(
+                    Text(
                       'SERVER & SYNC INFRASTRUCTURE',
                       style: TextStyle(
                         fontFamily: 'serif',
@@ -846,7 +846,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         labelText: 'Institutional Server Base URL',
                         hintText: 'https://meeting-tracker-api-kb6s.onrender.com',
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
+                          icon: Icon(Icons.save, color: InstitutionalTheme.primaryNavy),
                           onPressed: () {
                             appState.updateSettings(
                               settings.copyWith(serverUrl: _serverUrlController.text.trim()),
@@ -927,7 +927,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                 children: [
                                   Text(
                                     'CONNECTED DEVICES (${devices.length})',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'serif',
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
@@ -1250,7 +1250,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                           children: [
                             Text(
                               'SESSION ACCOUNT: ${appState.settings.currentUserName}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: InstitutionalTheme.primaryNavy),
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: InstitutionalTheme.primaryNavy),
                             ),
                             Text(
                               appState.isAdmin ? 'Administrator Privileges (Full Access)' : 'Member Privileges (Standard Operations)',

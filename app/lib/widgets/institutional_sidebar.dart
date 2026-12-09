@@ -16,7 +16,7 @@ class InstitutionalSidebar extends StatelessWidget {
 
     return Container(
       width: 270,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: InstitutionalTheme.primaryNavy,
         border: Border(
           right: BorderSide(color: InstitutionalTheme.goldDark, width: 1.5),
@@ -41,18 +41,18 @@ class InstitutionalSidebar extends StatelessWidget {
                     border: Border.all(color: InstitutionalTheme.goldAccent, width: 1.5),
                     borderRadius: BorderRadius.circular(2),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.account_balance,
                     color: InstitutionalTheme.goldAccent,
                     size: 26,
                   ),
                 ),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'MEETING TRACKER',
                         style: TextStyle(
                           fontFamily: 'serif',
@@ -62,7 +62,7 @@ class InstitutionalSidebar extends StatelessWidget {
                           color: InstitutionalTheme.creamBackground,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
                         'Office of the Secretariat',
                         style: TextStyle(
@@ -186,9 +186,9 @@ class InstitutionalSidebar extends StatelessWidget {
           // User Profile & Offline Sync Pill
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: InstitutionalTheme.navyDark,
-              border: Border(
+              border: const Border(
                 top: BorderSide(color: Color(0x33B8923A), width: 1),
               ),
             ),
@@ -202,7 +202,7 @@ class InstitutionalSidebar extends StatelessWidget {
                       backgroundColor: InstitutionalTheme.goldAccent,
                       child: Text(
                         appState.settings.currentUserName.isNotEmpty ? appState.settings.currentUserName[0] : 'U',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: InstitutionalTheme.primaryNavy,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
@@ -226,7 +226,7 @@ class InstitutionalSidebar extends StatelessWidget {
                           ),
                           Text(
                             appState.isAdmin ? 'ROLE: ADMIN' : 'ROLE: MEMBER',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: InstitutionalTheme.goldLight,
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -239,7 +239,7 @@ class InstitutionalSidebar extends StatelessWidget {
                     IconButton(
                       tooltip: 'Sign Out',
                       onPressed: () => appState.signOut(),
-                      icon: const Icon(Icons.logout, color: InstitutionalTheme.goldLight, size: 18),
+                      icon: Icon(Icons.logout, color: InstitutionalTheme.goldLight, size: 18),
                     ),
                   ],
                 ),

@@ -54,7 +54,7 @@ class InstitutionalAppBar extends StatelessWidget implements PreferredSizeWidget
               ),
               child: Text(
                 todayStr,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   color: InstitutionalTheme.goldLight,
                   letterSpacing: 0.3,
@@ -121,7 +121,7 @@ class InstitutionalAppBar extends StatelessWidget implements PreferredSizeWidget
           child: Center(
             child: Text(
               appState.isAdmin ? 'ADMIN' : 'MEMBER',
-              style: const TextStyle(
+              style: TextStyle(
                 color: InstitutionalTheme.goldLight,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -152,12 +152,12 @@ class InstitutionalAppBar extends StatelessWidget implements PreferredSizeWidget
         backgroundColor: InstitutionalTheme.creamBackground,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(3),
-          side: const BorderSide(color: InstitutionalTheme.primaryNavy, width: 1.5),
+          side: BorderSide(color: InstitutionalTheme.primaryNavy, width: 1.5),
         ),
-        title: const Row(
+        title: Row(
           children: [
             Icon(Icons.devices, color: InstitutionalTheme.primaryNavy, size: 20),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Text(
               'CONNECTED DEVICES',
               style: TextStyle(

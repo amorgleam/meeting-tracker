@@ -12,6 +12,7 @@ import '../models/account_activity_model.dart';
 import '../rules/completion_rules.dart';
 import '../database/local_database.dart';
 import '../sync/sync_service.dart';
+import '../theme/institutional_theme.dart';
 
 class AppState extends ChangeNotifier {
   static const _uuid = Uuid();
@@ -34,6 +35,12 @@ class AppState extends ChangeNotifier {
   bool _isAuthenticated = false;
   UserAccount? _currentAccount;
   String? _authToken;
+
+  // Saved Login Credentials (persisted per device for quick re-login)
+  bool _rememberLoginCredentials = true;
+  String _savedLoginIdentifier = '';
+  String _savedLoginPasscode = '';
+  List<Map<String, String>> _savedLoginAccounts = [];
 
   // Getters
   Meeting? get activeMeeting => _activeMeeting;
@@ -66,6 +73,11 @@ class AppState extends ChangeNotifier {
   String? get authToken => _authToken;
   bool get isAdmin => (_currentAccount?.isAdmin ?? (_settings.userRole.toUpperCase() == 'ADMIN'));
   String get currentUserEmail => _currentAccount?.email ?? 'admin@institution.gov';
+
+  bool get rememberLoginCredentials => _rememberLoginCredentials;
+  String get savedLoginIdentifier => _savedLoginIdentifier;
+  String get savedLoginPasscode => _savedLoginPasscode;
+  List<Map<String, String>> get savedLoginAccounts => List.unmodifiable(_savedLoginAccounts);
 
   AppState({bool initialAuthenticatedForTest = false}) {
     _isAuthenticated = initialAuthenticatedForTest;
@@ -134,6 +146,8 @@ class AppState extends ChangeNotifier {
         );
         LocalDatabase.instance.saveSettings(_settings);
       }
+      InstitutionalTheme.applySettings(_settings);
+      _loadSavedLoginCredentials();
 
       final dbMembers = LocalDatabase.instance.getMembers();
       final dbMeetings = LocalDatabase.instance.getMeetings();
@@ -193,6 +207,7 @@ class AppState extends ChangeNotifier {
 
       _configureSyncService();
       SyncService.instance.startPeriodicSync();
+      SyncService.instance.fetchServerSettings();
       SyncService.instance.sync();
       notifyListeners();
     } catch (e) {
@@ -212,15 +227,172 @@ class AppState extends ChangeNotifier {
       authToken: _authToken,
       onDataChangedCallback: _reloadFromDatabase,
       onDevicesUpdatedCallback: _onDevicesUpdated,
+      onSettingsUpdatedCallback: _onServerSettingsUpdated,
     );
   }
 
+  void _loadSavedLoginCredentials() {
+    if (!LocalDatabase.instance.isReady) return;
+    final raw = LocalDatabase.instance.getMetadata('saved_login_credentials_json');
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      _rememberLoginCredentials = decoded['remember'] != false;
+      _savedLoginIdentifier = (decoded['identifier'] as String?) ?? '';
+      _savedLoginPasscode = (decoded['passcode'] as String?) ?? '';
+      final list = (decoded['accounts'] as List?) ?? [];
+      _savedLoginAccounts = list
+          .whereType<Map>()
+          .map((m) => {
+                'identifier': (m['identifier']?.toString() ?? ''),
+                'passcode': (m['passcode']?.toString() ?? ''),
+                'label': (m['label']?.toString() ?? m['identifier']?.toString() ?? ''),
+              })
+          .where((m) => m['identifier']!.isNotEmpty)
+          .toList();
+    } catch (_) {}
+  }
+
+  void _persistSavedLoginCredentials() {
+    if (!LocalDatabase.instance.isReady) return;
+    LocalDatabase.instance.setMetadata(
+      'saved_login_credentials_json',
+      jsonEncode({
+        'remember': _rememberLoginCredentials,
+        'identifier': _savedLoginIdentifier,
+        'passcode': _savedLoginPasscode,
+        'accounts': _savedLoginAccounts,
+      }),
+    );
+  }
+
+  void setRememberLoginCredentials(bool remember) {
+    _rememberLoginCredentials = remember;
+    if (!remember) {
+      _savedLoginIdentifier = '';
+      _savedLoginPasscode = '';
+    }
+    _persistSavedLoginCredentials();
+    notifyListeners();
+  }
+
+  void removeSavedLoginAccount(String identifier) {
+    final target = identifier.trim().toLowerCase();
+    _savedLoginAccounts.removeWhere((m) => (m['identifier'] ?? '').toLowerCase() == target);
+    if (_savedLoginIdentifier.trim().toLowerCase() == target) {
+      _savedLoginIdentifier = _savedLoginAccounts.isNotEmpty ? _savedLoginAccounts.first['identifier']! : '';
+      _savedLoginPasscode = _savedLoginAccounts.isNotEmpty ? _savedLoginAccounts.first['passcode']! : '';
+    }
+    _persistSavedLoginCredentials();
+    notifyListeners();
+  }
+
+  void _handleRememberCredentialsOnSuccess({
+    required String rawIdentifier,
+    required String password,
+    required String accountLabel,
+    required bool remember,
+  }) {
+    _rememberLoginCredentials = remember;
+    final clean = rawIdentifier.trim();
+    if (remember) {
+      _savedLoginIdentifier = clean;
+      _savedLoginPasscode = password;
+      _savedLoginAccounts.removeWhere((m) => (m['identifier'] ?? '').toLowerCase() == clean.toLowerCase());
+      _savedLoginAccounts.insert(0, {
+        'identifier': clean,
+        'passcode': password,
+        'label': accountLabel,
+      });
+      if (_savedLoginAccounts.length > 6) {
+        _savedLoginAccounts = _savedLoginAccounts.sublist(0, 6);
+      }
+    } else {
+      _savedLoginAccounts.removeWhere((m) => (m['identifier'] ?? '').toLowerCase() == clean.toLowerCase());
+      _savedLoginIdentifier = '';
+      _savedLoginPasscode = '';
+    }
+    _persistSavedLoginCredentials();
+  }
+
+  bool _hasCustomLocalBranding(AppSettings s) {
+    return (s.enableLetterhead && (s.letterheadBase64?.isNotEmpty ?? false)) ||
+        s.primaryColorHex.toUpperCase() != '#1F3A5F' ||
+        s.accentColorHex.toUpperCase() != '#B8923A' ||
+        s.organizationName != 'INSTITUTIONAL STEERING COMMITTEE' ||
+        s.organizationSubtitle != 'Office of the Secretariat & Executive Council';
+  }
+
+  void _onServerSettingsUpdated(Map<String, dynamic> data) {
+    CompletionRuleMode? serverRule;
+    final rawRule = data['completion_rule']?.toString();
+    if (rawRule == 'ModeB_Relaxed') {
+      serverRule = CompletionRuleMode.relaxed;
+    } else if (rawRule == 'ModeA_Strict') {
+      serverRule = CompletionRuleMode.strict;
+    }
+
+    final brandingConfigured = data['branding_configured'] == true;
+    final rawBranding = data['branding'];
+
+    if (brandingConfigured && rawBranding is Map) {
+      final b = Map<String, dynamic>.from(rawBranding);
+      final lhBase64 = b['letterhead_base64'] as String?;
+      final updated = _settings.copyWith(
+        completionRule: serverRule ?? _settings.completionRule,
+        enableLetterhead: b['enable_letterhead'] == true,
+        letterheadBase64: lhBase64,
+        clearLetterhead: lhBase64 == null || lhBase64.isEmpty,
+        letterheadAlignment: (b['letterhead_alignment'] as String?) ?? _settings.letterheadAlignment,
+        letterheadHeight: (b['letterhead_height'] as num?)?.toDouble() ?? _settings.letterheadHeight,
+        organizationName: (b['organization_name'] as String?) ?? _settings.organizationName,
+        organizationSubtitle: (b['organization_subtitle'] as String?) ?? _settings.organizationSubtitle,
+        primaryColorHex: (b['primary_color_hex'] as String?) ?? _settings.primaryColorHex,
+        accentColorHex: (b['accent_color_hex'] as String?) ?? _settings.accentColorHex,
+        themePaletteName: (b['theme_palette_name'] as String?) ?? _settings.themePaletteName,
+      );
+
+      final changed = updated.primaryColorHex != _settings.primaryColorHex ||
+          updated.accentColorHex != _settings.accentColorHex ||
+          updated.themePaletteName != _settings.themePaletteName ||
+          updated.enableLetterhead != _settings.enableLetterhead ||
+          updated.letterheadBase64 != _settings.letterheadBase64 ||
+          updated.letterheadAlignment != _settings.letterheadAlignment ||
+          updated.letterheadHeight != _settings.letterheadHeight ||
+          updated.organizationName != _settings.organizationName ||
+          updated.organizationSubtitle != _settings.organizationSubtitle ||
+          updated.completionRule != _settings.completionRule;
+
+      if (changed) {
+        _settings = updated;
+        InstitutionalTheme.applySettings(_settings);
+        if (LocalDatabase.instance.isReady) {
+          LocalDatabase.instance.saveSettings(_settings);
+        }
+        notifyListeners();
+      }
+    } else {
+      if (serverRule != null && serverRule != _settings.completionRule) {
+        _settings = _settings.copyWith(completionRule: serverRule);
+        if (LocalDatabase.instance.isReady) {
+          LocalDatabase.instance.saveSettings(_settings);
+        }
+        notifyListeners();
+      }
+      // Auto-seed server branding once if an authenticated Admin device already has custom local theme/letterhead
+      if (_isAuthenticated && isAdmin && _authToken != null && _hasCustomLocalBranding(_settings)) {
+        SyncService.instance.pushServerBranding(_settings);
+      }
+    }
+  }
+
   /// Authenticates user by Email or Username + Password (Online first, Offline cache fallback)
-  Future<String?> signIn(String identifier, String password) async {
+  Future<String?> signIn(String identifier, String password, {bool? rememberCredentials}) async {
     final cleanId = identifier.trim().toLowerCase();
     if (cleanId.isEmpty || password.isEmpty) {
       return 'Please enter both Email/Username and Password.';
     }
+    final shouldRemember = rememberCredentials ?? _rememberLoginCredentials;
 
     _configureSyncService();
     final onlineResult = await SyncService.instance.loginWithPassword(cleanId, password);
@@ -230,6 +402,12 @@ class AppState extends ChangeNotifier {
       _authToken = onlineResult.token;
       _applySignedInAccount(account);
       _upsertLocalAccountCache(account);
+      _handleRememberCredentialsOnSuccess(
+        rawIdentifier: identifier.trim(),
+        password: password,
+        accountLabel: '${account.name} (${account.email})',
+        remember: shouldRemember,
+      );
       _recordLocalAccountActivity(
         actionType: 'LOGIN_SUCCESS',
         targetInfo: account.email,
@@ -294,6 +472,12 @@ class AppState extends ChangeNotifier {
     }
 
     _applySignedInAccount(localMatch);
+    _handleRememberCredentialsOnSuccess(
+      rawIdentifier: identifier.trim(),
+      password: password,
+      accountLabel: '${localMatch.name} (${localMatch.email})',
+      remember: shouldRemember,
+    );
     _recordLocalAccountActivity(
       actionType: 'LOGIN_SUCCESS',
       targetInfo: localMatch.email,
@@ -866,11 +1050,44 @@ class AppState extends ChangeNotifier {
   }
 
   void updateSettings(AppSettings newSettings) {
-    _settings = newSettings;
+    // Theme, organization header, letterhead, and completion rules are strictly Admin-only
+    final effectiveSettings = isAdmin
+        ? newSettings
+        : newSettings.copyWith(
+            completionRule: _settings.completionRule,
+            enableLetterhead: _settings.enableLetterhead,
+            letterheadBase64: _settings.letterheadBase64,
+            clearLetterhead: _settings.letterheadBase64 == null,
+            letterheadAlignment: _settings.letterheadAlignment,
+            letterheadHeight: _settings.letterheadHeight,
+            organizationName: _settings.organizationName,
+            organizationSubtitle: _settings.organizationSubtitle,
+            primaryColorHex: _settings.primaryColorHex,
+            accentColorHex: _settings.accentColorHex,
+            themePaletteName: _settings.themePaletteName,
+          );
+
+    final brandingOrRuleChanged = isAdmin &&
+        (effectiveSettings.primaryColorHex != _settings.primaryColorHex ||
+            effectiveSettings.accentColorHex != _settings.accentColorHex ||
+            effectiveSettings.themePaletteName != _settings.themePaletteName ||
+            effectiveSettings.enableLetterhead != _settings.enableLetterhead ||
+            effectiveSettings.letterheadBase64 != _settings.letterheadBase64 ||
+            effectiveSettings.letterheadAlignment != _settings.letterheadAlignment ||
+            effectiveSettings.letterheadHeight != _settings.letterheadHeight ||
+            effectiveSettings.organizationName != _settings.organizationName ||
+            effectiveSettings.organizationSubtitle != _settings.organizationSubtitle ||
+            effectiveSettings.completionRule != _settings.completionRule);
+
+    _settings = effectiveSettings;
+    InstitutionalTheme.applySettings(_settings);
     if (LocalDatabase.instance.isReady) {
       LocalDatabase.instance.saveSettings(_settings);
     }
     _configureSyncService();
+    if (brandingOrRuleChanged) {
+      SyncService.instance.pushServerBranding(_settings);
+    }
     SyncService.instance.sync();
     notifyListeners();
   }

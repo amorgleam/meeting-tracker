@@ -60,7 +60,7 @@ class _DeadlinePickerFieldState extends State<DeadlinePickerField> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
+            colorScheme: ColorScheme.light(
               primary: InstitutionalTheme.primaryNavy,
               onPrimary: Colors.white,
               surface: InstitutionalTheme.creamCard,
@@ -108,9 +108,9 @@ class _DeadlinePickerFieldState extends State<DeadlinePickerField> {
           // Initiate Date row
           Row(
             children: [
-              const Icon(Icons.calendar_today_outlined, size: 14, color: InstitutionalTheme.primaryNavy),
+              Icon(Icons.calendar_today_outlined, size: 14, color: InstitutionalTheme.primaryNavy),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'TASK INITIATE DATE: ',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
               ),
@@ -126,7 +126,7 @@ class _DeadlinePickerFieldState extends State<DeadlinePickerField> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'TARGET DEADLINE / DUE DATE:',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy),
               ),

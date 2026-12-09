@@ -54,6 +54,7 @@ class SyncService {
 
   VoidCallback? onDataChanged;
   void Function(List<ConnectedDevice>)? onDevicesUpdated;
+  void Function(Map<String, dynamic>)? onSettingsUpdated;
 
   WebSocketChannel? _wsChannel;
   Timer? _wsReconnectTimer;
@@ -71,6 +72,7 @@ class SyncService {
     String? authToken,
     VoidCallback? onDataChangedCallback,
     void Function(List<ConnectedDevice>)? onDevicesUpdatedCallback,
+    void Function(Map<String, dynamic>)? onSettingsUpdatedCallback,
   }) {
     final cleanedUrl = serverBaseUrl.replaceAll(RegExp(r'/+$'), '');
     final urlChanged = cleanedUrl != _serverBaseUrl;
@@ -84,6 +86,7 @@ class SyncService {
     _authToken = authToken;
     onDataChanged = onDataChangedCallback;
     onDevicesUpdated = onDevicesUpdatedCallback;
+    onSettingsUpdated = onSettingsUpdatedCallback;
 
     if (urlChanged) {
       connectWebSocket();
@@ -137,7 +140,10 @@ class SyncService {
         return false;
       }
 
-      // 3. Refresh connected devices list
+      // 3. Refresh global institutional settings (theme colors, header, letterhead, completion rule)
+      await fetchServerSettings();
+
+      // 4. Refresh connected devices list
       await fetchConnectedDevices();
 
       _updateStatus(SyncStatus.synced);
@@ -384,6 +390,16 @@ class SyncService {
                 .map((e) => ConnectedDevice.fromJson(Map<String, dynamic>.from(e as Map)))
                 .toList(),
           );
+        }
+        return;
+      }
+
+      if (event == 'settings_updated') {
+        final data = parsed['data'] as Map<String, dynamic>?;
+        if (data != null && onSettingsUpdated != null) {
+          onSettingsUpdated!(data);
+        } else {
+          fetchServerSettings();
         }
         return;
       }
@@ -693,5 +709,55 @@ class SyncService {
           )
           .timeout(const Duration(seconds: 15));
     } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> fetchServerSettings() async {
+    if (_serverBaseUrl.isEmpty) return null;
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/settings');
+      final response = await http.get(url, headers: _deviceHeaders()).timeout(const Duration(seconds: 25));
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        if (onSettingsUpdated != null) {
+          onSettingsUpdated!(body);
+        }
+        return body;
+      }
+    } catch (e) {
+      debugPrint('[FETCH SERVER SETTINGS ERROR] $e');
+    }
+    return null;
+  }
+
+  Future<String?> pushServerBranding(AppSettings settings) async {
+    if (_authToken == null) return 'Offline: branding saved locally.';
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/settings/branding');
+      final response = await http
+          .put(
+            url,
+            headers: _deviceHeaders(includeContentType: true),
+            body: jsonEncode({
+              'completion_rule':
+                  settings.completionRule == CompletionRuleMode.relaxed ? 'ModeB_Relaxed' : 'ModeA_Strict',
+              'enable_letterhead': settings.enableLetterhead,
+              'letterhead_base64': settings.letterheadBase64,
+              'letterhead_alignment': settings.letterheadAlignment,
+              'letterhead_height': settings.letterheadHeight,
+              'organization_name': settings.organizationName,
+              'organization_subtitle': settings.organizationSubtitle,
+              'primary_color_hex': settings.primaryColorHex,
+              'accent_color_hex': settings.accentColorHex,
+              'theme_palette_name': settings.themePaletteName,
+            }),
+          )
+          .timeout(const Duration(seconds: 40));
+      if (response.statusCode == 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message']?.toString() ?? 'Failed to sync branding to server.';
+    } catch (e) {
+      debugPrint('[PUSH BRANDING ERROR] $e');
+      return 'Offline: branding saved locally ($e).';
+    }
   }
 }

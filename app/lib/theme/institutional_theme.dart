@@ -53,18 +53,30 @@ class InstitutionalTheme {
     return fallback;
   }
 
-  // Institutional Color Palette
-  static const Color primaryNavy = Color(0xFF1F3A5F);
-  static const Color navyLight = Color(0xFF2C4F7C);
-  static const Color navyDark = Color(0xFF12243C);
-  
+  // Default Institutional Color Constants
+  static const Color defaultPrimaryNavy = Color(0xFF1F3A5F);
+  static const Color defaultGoldAccent = Color(0xFFB8923A);
+
+  // Dynamic Institutional Color Palette (synced globally from Admin theme settings)
+  static Color _primaryNavy = defaultPrimaryNavy;
+  static Color _navyLight = const Color(0xFF2C4F7C);
+  static Color _navyDark = const Color(0xFF12243C);
+
+  static Color get primaryNavy => _primaryNavy;
+  static Color get navyLight => _navyLight;
+  static Color get navyDark => _navyDark;
+
   static const Color creamBackground = Color(0xFFFAF7F0);
   static const Color creamSurface = Color(0xFFF3EFE6);
   static const Color creamCard = Color(0xFFFCFAF5);
 
-  static const Color goldAccent = Color(0xFFB8923A);
-  static const Color goldLight = Color(0xFFDCC178);
-  static const Color goldDark = Color(0xFF8C6D27);
+  static Color _goldAccent = defaultGoldAccent;
+  static Color _goldLight = const Color(0xFFDCC178);
+  static Color _goldDark = const Color(0xFF8C6D27);
+
+  static Color get goldAccent => _goldAccent;
+  static Color get goldLight => _goldLight;
+  static Color get goldDark => _goldDark;
 
   static const Color textDark = Color(0xFF1F2421);
   static const Color textBody = Color(0xFF333B42);
@@ -72,7 +84,18 @@ class InstitutionalTheme {
 
   static const Color borderLedger = Color(0xFFDDD5C7);
   static const Color borderLight = Color(0xFFE9E4D8);
-  static const Color borderAccent = Color(0xFFB8923A);
+  static Color get borderAccent => _goldAccent;
+
+  static void applySettings(AppSettings? settings) {
+    final p = parseHex(settings?.primaryColorHex, defaultPrimaryNavy);
+    final a = parseHex(settings?.accentColorHex, defaultGoldAccent);
+    _primaryNavy = p;
+    _navyLight = Color.lerp(p, Colors.white, 0.16) ?? p;
+    _navyDark = Color.lerp(p, Colors.black, 0.35) ?? p;
+    _goldAccent = a;
+    _goldLight = Color.lerp(a, Colors.white, 0.35) ?? a;
+    _goldDark = Color.lerp(a, Colors.black, 0.25) ?? a;
+  }
 
   // Status Colors (Mandated)
   static const Color statusPending = Color(0xFF7C3AED);     // Regal Purple
@@ -123,8 +146,11 @@ class InstitutionalTheme {
   static ThemeData get themeData => getTheme();
 
   static ThemeData getTheme([AppSettings? settings]) {
-    final primary = parseHex(settings?.primaryColorHex, primaryNavy);
-    final accent = parseHex(settings?.accentColorHex, goldAccent);
+    if (settings != null) {
+      applySettings(settings);
+    }
+    final primary = parseHex(settings?.primaryColorHex, defaultPrimaryNavy);
+    final accent = parseHex(settings?.accentColorHex, defaultGoldAccent);
     final baseFont = GoogleFonts.sourceSans3TextTheme();
     final serifFont = GoogleFonts.playfairDisplayTextTheme();
 

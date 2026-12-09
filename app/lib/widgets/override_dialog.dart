@@ -59,7 +59,7 @@ class _OverrideDialogState extends State<OverrideDialog> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -73,7 +73,7 @@ class _OverrideDialogState extends State<OverrideDialog> {
                             letterSpacing: 0.5,
                           ),
                         ),
-                        Text(
+                        const Text(
                           'Institutional Protocol Override Authorization',
                           style: TextStyle(
                             fontSize: 12,
@@ -115,7 +115,7 @@ class _OverrideDialogState extends State<OverrideDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'MANDATORY JUSTIFICATION / REASON FOR OVERRIDE:',
                 style: TextStyle(
                   fontSize: 12,
