@@ -283,39 +283,72 @@ class PastMeetingsScreen extends StatelessWidget {
   void _confirmDeleteLastMeeting(BuildContext context, AppState appState) {
     final target = appState.lastMeeting;
     if (!appState.isAdmin || target == null) return;
+    final confirmController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: InstitutionalTheme.creamCard,
-        title: const Text(
-          'DELETE LAST MEETING (ADMIN ONLY)',
-          style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.statusEliminated, fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          'Delete "${target.title.isNotEmpty ? target.title : 'Latest Meeting'}" and all tasks/activity logs created in it?\n\nAll members and earlier meetings remain untouched.',
-          style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
-        ),
-        actions: [
-          OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: InstitutionalTheme.statusEliminated, foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final err = await appState.deleteLastMeeting();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(err ?? 'Last meeting removed.'),
-                    backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.primaryNavy,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final isMatched = confirmController.text.trim().toLowerCase() == 'delete last meeting';
+          return AlertDialog(
+            backgroundColor: InstitutionalTheme.creamCard,
+            title: const Text(
+              'DELETE LAST MEETING (ADMIN ONLY)',
+              style: TextStyle(fontFamily: 'serif', fontSize: 15, color: InstitutionalTheme.statusEliminated, fontWeight: FontWeight.bold),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Delete "${target.title.isNotEmpty ? target.title : 'Latest Meeting'}" and all tasks/activity logs created in it?\n\nAll members and earlier meetings remain untouched.',
+                  style: const TextStyle(fontSize: 12.5, color: InstitutionalTheme.textBody),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Type "delete last meeting" below to confirm:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: InstitutionalTheme.statusEliminated),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: confirmController,
+                  autofocus: true,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'delete last meeting',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   ),
-                );
-              }
-            },
-            child: const Text('DELETE LAST MEETING'),
-          ),
-        ],
+                ),
+              ],
+            ),
+            actions: [
+              OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('CANCEL')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: InstitutionalTheme.statusEliminated,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: isMatched
+                    ? () async {
+                        Navigator.of(ctx).pop();
+                        final err = await appState.deleteLastMeeting();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(err ?? 'Last meeting removed.'),
+                              backgroundColor: err == null ? InstitutionalTheme.statusCompleted : InstitutionalTheme.primaryNavy,
+                            ),
+                          );
+                        }
+                      }
+                    : null,
+                child: const Text('DELETE LAST MEETING'),
+              ),
+            ],
+          );
+        },
       ),
-    );
+    ).then((_) => confirmController.dispose());
   }
 
   Widget _badge(String label, Color color) {
