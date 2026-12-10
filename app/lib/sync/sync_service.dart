@@ -729,12 +729,47 @@ class SyncService {
     return null;
   }
 
-  Future<String?> pushServerBranding(AppSettings settings) async {
-    if (_authToken == null) return 'Offline: branding saved locally.';
+  Future<String?> pushServerBranding(AppSettings settings, {bool explicitClearLetterhead = false}) async {
+    if (_authToken == null) {
+      return await seedInitialServerBranding(settings);
+    }
     try {
       final url = Uri.parse('$_serverBaseUrl/api/v1/settings/branding');
       final response = await http
           .put(
+            url,
+            headers: _deviceHeaders(includeContentType: true),
+            body: jsonEncode({
+              'completion_rule':
+                  settings.completionRule == CompletionRuleMode.relaxed ? 'ModeB_Relaxed' : 'ModeA_Strict',
+              'enable_letterhead': settings.enableLetterhead,
+              'letterhead_base64': settings.letterheadBase64,
+              'letterhead_explicitly_removed': explicitClearLetterhead,
+              'letterhead_alignment': settings.letterheadAlignment,
+              'letterhead_height': settings.letterheadHeight,
+              'organization_name': settings.organizationName,
+              'organization_subtitle': settings.organizationSubtitle,
+              'primary_color_hex': settings.primaryColorHex,
+              'accent_color_hex': settings.accentColorHex,
+              'theme_palette_name': settings.themePaletteName,
+            }),
+          )
+          .timeout(const Duration(seconds: 40));
+      if (response.statusCode == 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message']?.toString() ?? 'Failed to sync branding to server.';
+    } catch (e) {
+      debugPrint('[PUSH BRANDING ERROR] $e');
+      return 'Offline: branding saved locally ($e).';
+    }
+  }
+
+  Future<String?> seedInitialServerBranding(AppSettings settings) async {
+    if (_serverBaseUrl.isEmpty) return 'No server URL configured.';
+    try {
+      final url = Uri.parse('$_serverBaseUrl/api/v1/settings/seed-branding');
+      final response = await http
+          .post(
             url,
             headers: _deviceHeaders(includeContentType: true),
             body: jsonEncode({
@@ -753,10 +788,9 @@ class SyncService {
           )
           .timeout(const Duration(seconds: 40));
       if (response.statusCode == 200) return null;
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      return body['message']?.toString() ?? 'Failed to sync branding to server.';
+      return 'Branding seed deferred.';
     } catch (e) {
-      debugPrint('[PUSH BRANDING ERROR] $e');
+      debugPrint('[SEED BRANDING ERROR] $e');
       return 'Offline: branding saved locally ($e).';
     }
   }

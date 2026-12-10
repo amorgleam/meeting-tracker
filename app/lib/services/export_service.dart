@@ -40,7 +40,10 @@ class ExportService {
   static final DateFormat _dateFormat = DateFormat('yyyy-MM-dd HH:mm');
   static final DateFormat _dateOnlyFormat = DateFormat('yyyy-MM-dd');
 
-  static String _safeId(String id, [int maxLen = 8]) => id.length <= maxLen ? id : id.substring(0, maxLen);
+  static String formatMeetingExportBaseName(Meeting meeting) {
+    final d = meeting.meetingDate;
+    return 'Noon Meeting ${d.year}.${d.month}.${d.day}';
+  }
 
   static String _formatAssignees(List<String> ids, List<Member> members) {
     final names = ids
@@ -285,9 +288,9 @@ class ExportService {
     final orgName = (settings != null && settings.organizationName.isNotEmpty)
         ? settings.organizationName.toUpperCase()
         : defaultTitle;
-    final orgSubtitle = (settings != null && settings.organizationSubtitle.isNotEmpty)
-        ? settings.organizationSubtitle
-        : subtitle;
+    final rawSub = settings?.organizationSubtitle.trim() ?? '';
+    final orgSubtitle = rawSub == 'Office of the Secretariat & Executive Council' ? '' : rawSub;
+    final cleanOrgName = orgName == 'INSTITUTIONAL STEERING COMMITTEE' ? 'NOON INSTITUTE MANAGEMENT COMMITTEE' : orgName;
 
     return pw.Container(
       padding: const pw.EdgeInsets.only(bottom: 12),
@@ -304,14 +307,16 @@ class ExportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    orgName,
+                    cleanOrgName,
                     style: pw.TextStyle(color: primaryColor, fontSize: 10, fontWeight: pw.FontWeight.bold),
                   ),
-                  pw.SizedBox(height: 2),
-                  pw.Text(
-                    orgSubtitle,
-                    style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 8),
-                  ),
+                  if (orgSubtitle.isNotEmpty) ...[
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      orgSubtitle,
+                      style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 8),
+                    ),
+                  ],
                 ],
               ),
               pw.Text(
@@ -442,6 +447,7 @@ class ExportService {
     newTasksSheet.appendRow([
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
+      TextCellValue('Description'),
       TextCellValue('Status'),
       TextCellValue('Assigned Persons'),
       TextCellValue('Initiate Date'),
@@ -466,6 +472,7 @@ class ExportService {
       newTasksSheet.appendRow([
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
+        TextCellValue(t.description),
         TextCellValue(t.status),
         TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
@@ -475,7 +482,7 @@ class ExportService {
       ]);
       if (spec.isNewSubtaskForPastMainTask || spec.isMainRow) {
         final style = spec.isNewSubtaskForPastMainTask ? pastSubCellStyle : mainTaskCellStyle;
-        for (int col = 0; col < 8; col++) {
+        for (int col = 0; col < 9; col++) {
           newTasksSheet
               .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx))
               .cellStyle = style;
@@ -488,6 +495,7 @@ class ExportService {
     carriedSheet.appendRow([
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
+      TextCellValue('Description'),
       TextCellValue('Status'),
       TextCellValue('Assigned Persons'),
       TextCellValue('Origin Session Date'),
@@ -502,6 +510,7 @@ class ExportService {
       carriedSheet.appendRow([
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
+        TextCellValue(t.description),
         TextCellValue(t.status),
         TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(t.originMeetingDate)),
@@ -511,7 +520,7 @@ class ExportService {
         TextCellValue(spec.formattedNote),
       ]);
       if (spec.isMainRow) {
-        for (int col = 0; col < 9; col++) {
+        for (int col = 0; col < 10; col++) {
           carriedSheet
               .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx))
               .cellStyle = mainTaskCellStyle;
@@ -597,9 +606,7 @@ class ExportService {
       allTasks: allTasks,
       members: members,
     );
-    final meetingDateStr = _dateOnlyFormat.format(meeting.meetingDate);
-    final safeId = _safeId(meeting.id);
-    final filename = 'Meeting_Proceedings_${meetingDateStr}_$safeId.xlsx';
+    final filename = '${formatMeetingExportBaseName(meeting)}.xlsx';
 
     return await _saveFile(filename: filename, bytes: bytes, ext: 'xlsx', mimeType: MimeType.microsoftExcel);
   }
@@ -720,13 +727,14 @@ class ExportService {
             pw.Text('No new tasks or subtasks initiated during this session.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
           else
             _buildStyledPdfTable(
-              headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Notes'],
+              headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Notes'],
               rows: sectionARows.map((spec) {
                 final t = spec.task;
                 return (
                   [
                     spec.mainTaskTitle,
                     spec.subtaskTitle,
+                    t.description,
                     t.status,
                     _formatAssignees(t.assignedMemberIds, members),
                     _dateOnlyFormat.format(t.initiateDate),
@@ -757,13 +765,14 @@ class ExportService {
             pw.Text('No pending or in-progress tasks carried from prior sessions.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))
           else
             _buildStyledPdfTable(
-              headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Notes'],
+              headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Notes'],
               rows: sectionBRows.map((spec) {
                 final t = spec.task;
                 return (
                   [
                     spec.mainTaskTitle,
                     spec.subtaskTitle,
+                    t.description,
                     t.status,
                     _formatAssignees(t.assignedMemberIds, members),
                     _dateOnlyFormat.format(t.originMeetingDate),
@@ -855,10 +864,11 @@ class ExportService {
 
     final navigator = context != null ? Navigator.of(context) : null;
     final pdfBytes = await pdf.save();
+    final meetingPdfName = '${formatMeetingExportBaseName(meeting)}.pdf';
     await _presentPdfPreviewOrPrint(
       navigator: navigator,
-      title: 'Meeting Proceedings Preview',
-      filename: 'Meeting_Proceedings_$meetingDateStr.pdf',
+      title: formatMeetingExportBaseName(meeting),
+      filename: meetingPdfName,
       bytes: pdfBytes,
     );
   }
@@ -895,6 +905,7 @@ class ExportService {
       TextCellValue('Record ID'),
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
+      TextCellValue('Description'),
       TextCellValue('Status'),
       TextCellValue('Assigned Persons'),
       TextCellValue('Initiate Date'),
@@ -916,6 +927,7 @@ class ExportService {
         TextCellValue(task.id),
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
+        TextCellValue(task.description),
         TextCellValue(task.status),
         TextCellValue(_formatAssignees(task.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(task.initiateDate)),
@@ -928,7 +940,7 @@ class ExportService {
         TextCellValue(spec.formattedNote),
       ]);
       if (spec.isMainRow) {
-        for (int col = 0; col < 13; col++) {
+        for (int col = 0; col < 14; col++) {
           sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
         }
       }
@@ -989,13 +1001,14 @@ class ExportService {
         },
         build: (pw.Context context) => [
           _buildStyledPdfTable(
-            headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Override?', 'Note'],
+            headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Override?', 'Note'],
             rows: orderedRows.map((spec) {
               final t = spec.task;
               return (
                 [
                   spec.mainTaskTitle,
                   spec.subtaskTitle,
+                  t.description,
                   t.status,
                   _formatAssignees(t.assignedMemberIds, members),
                   _dateOnlyFormat.format(t.originMeetingDate),
@@ -1094,6 +1107,7 @@ class ExportService {
     final longPendingSheet = excel['Long Pending Tasks (>14 Days)'];
     longPendingSheet.appendRow([
       TextCellValue('Main Task'),
+      TextCellValue('Description'),
       TextCellValue('Status'),
       TextCellValue('Assigned Persons'),
       TextCellValue('Initiated Date'),
@@ -1105,6 +1119,7 @@ class ExportService {
       final days = DateTime.now().difference(t.createdAt).inDays;
       longPendingSheet.appendRow([
         TextCellValue(t.title),
+        TextCellValue(t.description),
         TextCellValue(t.status),
         TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
@@ -1120,6 +1135,7 @@ class ExportService {
       TextCellValue('Record ID'),
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
+      TextCellValue('Description'),
       TextCellValue('Status'),
       TextCellValue('Assigned Persons'),
       TextCellValue('Initiated Date'),
@@ -1147,6 +1163,7 @@ class ExportService {
         TextCellValue(t.id),
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
+        TextCellValue(t.description),
         TextCellValue(t.status),
         TextCellValue(_formatAssignees(t.assignedMemberIds, members)),
         TextCellValue(_dateOnlyFormat.format(t.initiateDate)),
@@ -1158,7 +1175,7 @@ class ExportService {
         TextCellValue(spec.formattedNote),
       ]);
       if (spec.isMainRow) {
-        for (int col = 0; col < 12; col++) {
+        for (int col = 0; col < 13; col++) {
           docketSheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
         }
       }
@@ -1262,16 +1279,17 @@ class ExportService {
             pw.Text('No dormant tasks exceeding 14 days.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600))
           else
             pw.TableHelper.fromTextArray(
-              headers: ['Main Task', 'Status', 'Assigned Persons', 'Deadline', 'Days Dormant', 'Docket Note'],
+              headers: ['Main Task', 'Description', 'Status', 'Assigned Persons', 'Deadline', 'Days Dormant', 'Docket Note'],
               data: longPendingTasks.map((t) {
                 final days = DateTime.now().difference(t.createdAt).inDays;
                 return [
-                  t.title,
-                  t.status,
-                  _formatAssignees(t.assignedMemberIds, members),
+                  _pdfSafe(t.title),
+                  _pdfSafe(t.description),
+                  _pdfSafe(t.status),
+                  _pdfSafe(_formatAssignees(t.assignedMemberIds, members)),
                   t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-',
                   '$days days',
-                  t.note,
+                  _pdfSafe(t.note),
                 ];
               }).toList(),
               headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: navyColor),
@@ -1289,7 +1307,7 @@ class ExportService {
           ),
           pw.SizedBox(height: 6),
           _buildStyledPdfTable(
-            headers: ['Main Task', 'Subtask', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Notes'],
+            headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Notes'],
             rows: orderedRows.map((spec) {
               final t = spec.task;
               final deadlineStr = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
@@ -1304,6 +1322,7 @@ class ExportService {
                 [
                   spec.mainTaskTitle,
                   spec.subtaskTitle,
+                  t.description,
                   statusDisplay,
                   _formatAssignees(t.assignedMemberIds, members),
                   _dateOnlyFormat.format(t.initiateDate),

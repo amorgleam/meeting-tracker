@@ -79,7 +79,10 @@ class AppState extends ChangeNotifier {
   String get savedLoginPasscode => _savedLoginPasscode;
   List<Map<String, String>> get savedLoginAccounts => List.unmodifiable(_savedLoginAccounts);
 
-  AppState({bool initialAuthenticatedForTest = false}) {
+  final bool _skipSessionRestoreForTest;
+
+  AppState({bool initialAuthenticatedForTest = false})
+      : _skipSessionRestoreForTest = initialAuthenticatedForTest {
     _isAuthenticated = initialAuthenticatedForTest;
     _initSeedData();
     _ensureDefaultOfflineAdminAccount();
@@ -146,8 +149,13 @@ class AppState extends ChangeNotifier {
         );
         LocalDatabase.instance.saveSettings(_settings);
       }
+      _settings = _normalizeLegacyHeader(_settings);
+      LocalDatabase.instance.saveSettings(_settings);
       InstitutionalTheme.applySettings(_settings);
       _loadSavedLoginCredentials();
+      if (!_skipSessionRestoreForTest) {
+        _restorePersistedAuthSession();
+      }
 
       final dbMembers = LocalDatabase.instance.getMembers();
       final dbMeetings = LocalDatabase.instance.getMeetings();
@@ -209,6 +217,10 @@ class AppState extends ChangeNotifier {
       SyncService.instance.startPeriodicSync();
       SyncService.instance.fetchServerSettings();
       SyncService.instance.sync();
+      if (_isAuthenticated && isAdmin) {
+        refreshAdminAccountsAndActivities();
+        refreshLastDeletedMeeting();
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('LocalDatabase init fallback: $e');
@@ -315,12 +327,60 @@ class AppState extends ChangeNotifier {
     _persistSavedLoginCredentials();
   }
 
+  static AppSettings _normalizeLegacyHeader(AppSettings s) {
+    final legacyName = s.organizationName.trim().toUpperCase() == 'INSTITUTIONAL STEERING COMMITTEE';
+    final legacySub = s.organizationSubtitle.trim() == 'Office of the Secretariat & Executive Council';
+    if (!legacyName && !legacySub) return s;
+    return s.copyWith(
+      organizationName: legacyName ? 'NOON INSTITUTE MANAGEMENT COMMITTEE' : s.organizationName,
+      organizationSubtitle: legacySub ? '' : s.organizationSubtitle,
+    );
+  }
+
+  void _persistAuthSession() {
+    if (!LocalDatabase.instance.isReady) return;
+    if (_isAuthenticated && _currentAccount != null) {
+      LocalDatabase.instance.setMetadata(
+        'active_auth_session_json',
+        jsonEncode({
+          'token': _authToken,
+          'account': _currentAccount!.toJson(),
+        }),
+      );
+    } else {
+      LocalDatabase.instance.setMetadata('active_auth_session_json', '');
+    }
+  }
+
+  void _restorePersistedAuthSession() {
+    if (!LocalDatabase.instance.isReady) return;
+    final raw = LocalDatabase.instance.getMetadata('active_auth_session_json');
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      if (decoded['account'] is Map) {
+        final account = UserAccount.fromJson(Map<String, dynamic>.from(decoded['account'] as Map));
+        if (account.isActive) {
+          _authToken = decoded['token'] as String?;
+          _currentAccount = account;
+          _isAuthenticated = true;
+          final uiRole = account.isAdmin ? 'Admin' : 'Secretary';
+          _settings = _settings.copyWith(
+            userRole: uiRole,
+            currentUserName: account.name,
+            currentUserId: account.id,
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
   bool _hasCustomLocalBranding(AppSettings s) {
-    return (s.enableLetterhead && (s.letterheadBase64?.isNotEmpty ?? false)) ||
+    return (s.letterheadBase64 != null && s.letterheadBase64!.isNotEmpty) ||
         s.primaryColorHex.toUpperCase() != '#1F3A5F' ||
         s.accentColorHex.toUpperCase() != '#B8923A' ||
-        s.organizationName != 'INSTITUTIONAL STEERING COMMITTEE' ||
-        s.organizationSubtitle != 'Office of the Secretariat & Executive Council';
+        s.organizationName != 'NOON INSTITUTE MANAGEMENT COMMITTEE' ||
+        s.organizationSubtitle != '';
   }
 
   void _onServerSettingsUpdated(Map<String, dynamic> data) {
@@ -334,15 +394,30 @@ class AppState extends ChangeNotifier {
 
     final brandingConfigured = data['branding_configured'] == true;
     final rawBranding = data['branding'];
+    final localHasLetterhead = _settings.letterheadBase64 != null && _settings.letterheadBase64!.isNotEmpty;
 
     if (brandingConfigured && rawBranding is Map) {
       final b = Map<String, dynamic>.from(rawBranding);
       final lhBase64 = b['letterhead_base64'] as String?;
+      final serverHasLetterhead = lhBase64 != null && lhBase64.isNotEmpty;
+      final explicitlyRemovedOnServer = b['letterhead_explicitly_removed'] == true;
+
+      // Non-destructive guard: if THIS browser already holds the custom letterhead image
+      // and the server currently has null letterhead (not explicitly removed), upload ours!
+      if (localHasLetterhead && !serverHasLetterhead && !explicitlyRemovedOnServer) {
+        if (_isAuthenticated && isAdmin && _authToken != null) {
+          SyncService.instance.pushServerBranding(_settings);
+        } else {
+          SyncService.instance.seedInitialServerBranding(_settings);
+        }
+        return;
+      }
+
       final updated = _settings.copyWith(
         completionRule: serverRule ?? _settings.completionRule,
         enableLetterhead: b['enable_letterhead'] == true,
         letterheadBase64: lhBase64,
-        clearLetterhead: lhBase64 == null || lhBase64.isEmpty,
+        clearLetterhead: !serverHasLetterhead,
         letterheadAlignment: (b['letterhead_alignment'] as String?) ?? _settings.letterheadAlignment,
         letterheadHeight: (b['letterhead_height'] as num?)?.toDouble() ?? _settings.letterheadHeight,
         organizationName: (b['organization_name'] as String?) ?? _settings.organizationName,
@@ -363,8 +438,18 @@ class AppState extends ChangeNotifier {
           updated.organizationSubtitle != _settings.organizationSubtitle ||
           updated.completionRule != _settings.completionRule;
 
-      if (changed) {
-        _settings = updated;
+      final normalized = _normalizeLegacyHeader(updated);
+      final changedAfterNormalize = changed ||
+          normalized.organizationName != _settings.organizationName ||
+          normalized.organizationSubtitle != _settings.organizationSubtitle;
+      if (normalized.organizationName != updated.organizationName ||
+          normalized.organizationSubtitle != updated.organizationSubtitle) {
+        if (_isAuthenticated && isAdmin && _authToken != null) {
+          SyncService.instance.pushServerBranding(normalized);
+        }
+      }
+      if (changedAfterNormalize) {
+        _settings = normalized;
         InstitutionalTheme.applySettings(_settings);
         if (LocalDatabase.instance.isReady) {
           LocalDatabase.instance.saveSettings(_settings);
@@ -379,9 +464,13 @@ class AppState extends ChangeNotifier {
         }
         notifyListeners();
       }
-      // Auto-seed server branding once if an authenticated Admin device already has custom local theme/letterhead
-      if (_isAuthenticated && isAdmin && _authToken != null && _hasCustomLocalBranding(_settings)) {
-        SyncService.instance.pushServerBranding(_settings);
+      // Auto-seed server branding whenever this browser already has custom local theme/letterhead
+      if (_hasCustomLocalBranding(_settings)) {
+        if (_isAuthenticated && isAdmin && _authToken != null) {
+          SyncService.instance.pushServerBranding(_settings);
+        } else {
+          SyncService.instance.seedInitialServerBranding(_settings);
+        }
       }
     }
   }
@@ -416,8 +505,13 @@ class AppState extends ChangeNotifier {
       _configureSyncService();
       SyncService.instance.sync();
       if (account.isAdmin) {
+        if (_hasCustomLocalBranding(_settings)) {
+          SyncService.instance.pushServerBranding(_settings);
+        }
         refreshAdminAccountsAndActivities();
+        refreshLastDeletedMeeting();
       }
+      _persistAuthSession();
       notifyListeners();
       return null;
     }
@@ -484,6 +578,7 @@ class AppState extends ChangeNotifier {
       details: '${localMatch.name} signed in (offline registry).',
     );
     _configureSyncService();
+    _persistAuthSession();
     notifyListeners();
     return null;
   }
@@ -517,6 +612,7 @@ class AppState extends ChangeNotifier {
     _currentAccount = null;
     _authToken = null;
     _selectedNavIndex = 0;
+    _persistAuthSession();
     _configureSyncService();
     notifyListeners();
   }
@@ -1049,7 +1145,7 @@ class AppState extends ChangeNotifier {
     updateSettings(_settings.copyWith(userRole: role));
   }
 
-  void updateSettings(AppSettings newSettings) {
+  void updateSettings(AppSettings newSettings, {bool explicitClearLetterhead = false}) {
     // Theme, organization header, letterhead, and completion rules are strictly Admin-only
     final effectiveSettings = isAdmin
         ? newSettings
@@ -1068,7 +1164,8 @@ class AppState extends ChangeNotifier {
           );
 
     final brandingOrRuleChanged = isAdmin &&
-        (effectiveSettings.primaryColorHex != _settings.primaryColorHex ||
+        (explicitClearLetterhead ||
+            effectiveSettings.primaryColorHex != _settings.primaryColorHex ||
             effectiveSettings.accentColorHex != _settings.accentColorHex ||
             effectiveSettings.themePaletteName != _settings.themePaletteName ||
             effectiveSettings.enableLetterhead != _settings.enableLetterhead ||
@@ -1086,10 +1183,21 @@ class AppState extends ChangeNotifier {
     }
     _configureSyncService();
     if (brandingOrRuleChanged) {
-      SyncService.instance.pushServerBranding(_settings);
+      SyncService.instance.pushServerBranding(_settings, explicitClearLetterhead: explicitClearLetterhead);
     }
     SyncService.instance.sync();
     notifyListeners();
+  }
+
+  Future<String?> syncAllAdminSettingsToCloud() async {
+    if (!isAdmin) return 'Only Admin can publish global settings.';
+    final err = await SyncService.instance.pushServerBranding(_settings);
+    await SyncService.instance.sync();
+    await refreshAdminAccountsAndActivities();
+    await refreshConnectedDevices();
+    await refreshLastDeletedMeeting();
+    notifyListeners();
+    return err;
   }
 
   void _persistMeeting(Meeting meeting) {

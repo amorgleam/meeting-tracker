@@ -49,6 +49,67 @@ function parseBrandingRecord(record) {
   return null;
 }
 
+function sanitizeBrandingInput(body, existingBranding) {
+  const hexPattern = /^#[0-9A-Fa-f]{6}$/;
+  const explicitlyRemoved = Boolean(body.letterhead_explicitly_removed);
+
+  const incomingLh =
+    typeof body.letterhead_base64 === 'string' && body.letterhead_base64.length > 0
+      ? body.letterhead_base64
+      : null;
+
+  // Non-destructive guard: never wipe an existing server letterhead with null unless explicitly removed
+  const preserveExistingLh =
+    !incomingLh &&
+    !explicitlyRemoved &&
+    existingBranding &&
+    typeof existingBranding.letterhead_base64 === 'string' &&
+    existingBranding.letterhead_base64.length > 0;
+
+  const finalLh = explicitlyRemoved
+    ? null
+    : (incomingLh || (preserveExistingLh ? existingBranding.letterhead_base64 : null));
+
+  const primaryColorHex =
+    typeof body.primary_color_hex === 'string' && hexPattern.test(body.primary_color_hex.trim())
+      ? body.primary_color_hex.trim().toUpperCase()
+      : (existingBranding?.primary_color_hex || '#1F3A5F');
+  const accentColorHex =
+    typeof body.accent_color_hex === 'string' && hexPattern.test(body.accent_color_hex.trim())
+      ? body.accent_color_hex.trim().toUpperCase()
+      : (existingBranding?.accent_color_hex || '#B8923A');
+
+  return {
+    enable_letterhead: preserveExistingLh
+      ? Boolean(body.enable_letterhead ?? existingBranding.enable_letterhead)
+      : Boolean(body.enable_letterhead),
+    letterhead_base64: finalLh,
+    letterhead_explicitly_removed: explicitlyRemoved,
+    letterhead_alignment:
+      typeof body.letterhead_alignment === 'string' && body.letterhead_alignment.trim().length > 0
+        ? body.letterhead_alignment.trim()
+        : (existingBranding?.letterhead_alignment || 'FULL_WIDTH'),
+    letterhead_height:
+      typeof body.letterhead_height === 'number' && Number.isFinite(body.letterhead_height)
+        ? body.letterhead_height
+        : (existingBranding?.letterhead_height || 70.0),
+    organization_name:
+      typeof body.organization_name === 'string' && body.organization_name.trim().length > 0
+        ? body.organization_name.trim()
+        : (existingBranding?.organization_name || 'NOON INSTITUTE MANAGEMENT COMMITTEE'),
+    organization_subtitle:
+      typeof body.organization_subtitle === 'string'
+        ? body.organization_subtitle.trim()
+        : (existingBranding?.organization_subtitle || ''),
+    primary_color_hex: primaryColorHex,
+    accent_color_hex: accentColorHex,
+    theme_palette_name:
+      typeof body.theme_palette_name === 'string' && body.theme_palette_name.trim().length > 0
+        ? body.theme_palette_name.trim()
+        : (existingBranding?.theme_palette_name || 'Custom Institutional Palette'),
+  };
+}
+
 // GET /api/v1/settings - Public so Login screen, Mobile & Member accounts all receive global theme & letterhead
 router.get('/', async (req, res) => {
   try {
@@ -113,49 +174,12 @@ router.put('/', verifyToken, requireRole(['ADMIN']), async (req, res) => {
 // PUT /api/v1/settings/branding - Strictly ADMIN only (Theme Color, Organization Header & Letterhead)
 router.put('/branding', verifyToken, requireRole(['ADMIN']), async (req, res) => {
   const body = req.body || {};
-  const hexPattern = /^#[0-9A-Fa-f]{6}$/;
-
-  const primaryColorHex =
-    typeof body.primary_color_hex === 'string' && hexPattern.test(body.primary_color_hex.trim())
-      ? body.primary_color_hex.trim().toUpperCase()
-      : '#1F3A5F';
-  const accentColorHex =
-    typeof body.accent_color_hex === 'string' && hexPattern.test(body.accent_color_hex.trim())
-      ? body.accent_color_hex.trim().toUpperCase()
-      : '#B8923A';
-
-  const brandingPayload = {
-    enable_letterhead: Boolean(body.enable_letterhead),
-    letterhead_base64:
-      typeof body.letterhead_base64 === 'string' && body.letterhead_base64.length > 0
-        ? body.letterhead_base64
-        : null,
-    letterhead_alignment:
-      typeof body.letterhead_alignment === 'string' && body.letterhead_alignment.trim().length > 0
-        ? body.letterhead_alignment.trim()
-        : 'FULL_WIDTH',
-    letterhead_height:
-      typeof body.letterhead_height === 'number' && Number.isFinite(body.letterhead_height)
-        ? body.letterhead_height
-        : 70.0,
-    organization_name:
-      typeof body.organization_name === 'string' && body.organization_name.trim().length > 0
-        ? body.organization_name.trim()
-        : 'INSTITUTIONAL STEERING COMMITTEE',
-    organization_subtitle:
-      typeof body.organization_subtitle === 'string'
-        ? body.organization_subtitle.trim()
-        : 'Office of the Secretariat & Executive Council',
-    primary_color_hex: primaryColorHex,
-    accent_color_hex: accentColorHex,
-    theme_palette_name:
-      typeof body.theme_palette_name === 'string' && body.theme_palette_name.trim().length > 0
-        ? body.theme_palette_name.trim()
-        : 'Custom Institutional Palette',
-  };
-
   const now = new Date().toISOString();
   try {
+    const existingRecord = await getSettingByKey('institutional_branding');
+    const existingBranding = parseBrandingRecord(existingRecord);
+    const brandingPayload = sanitizeBrandingInput(body, existingBranding);
+
     await upsertSetting('institutional_branding', JSON.stringify(brandingPayload), req.user.name, now);
 
     if (body.completion_rule && ['ModeA_Strict', 'ModeB_Relaxed'].includes(body.completion_rule)) {
@@ -175,6 +199,62 @@ router.put('/branding', verifyToken, requireRole(['ADMIN']), async (req, res) =>
 
     res.json({
       status: 'success',
+      completion_rule: rule,
+      branding_configured: true,
+      branding: brandingPayload,
+      updated_at: now,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  }
+});
+
+// POST /api/v1/settings/seed-branding - One-time initial migration upload ONLY when server has no letterhead yet
+router.post('/seed-branding', async (req, res) => {
+  const body = req.body || {};
+  try {
+    const existingRecord = await getSettingByKey('institutional_branding');
+    const existingBranding = parseBrandingRecord(existingRecord);
+
+    // Only allow initial seed if server does NOT yet have a configured letterhead or non-default theme
+    const alreadyHasRichBranding =
+      existingBranding &&
+      ((typeof existingBranding.letterhead_base64 === 'string' && existingBranding.letterhead_base64.length > 0) ||
+        existingBranding.letterhead_explicitly_removed === true);
+
+    if (alreadyHasRichBranding) {
+      return res.json({
+        status: 'already_seeded',
+        branding_configured: true,
+        branding: existingBranding,
+      });
+    }
+
+    const hasIncomingRichData =
+      (typeof body.letterhead_base64 === 'string' && body.letterhead_base64.length > 0) ||
+      (typeof body.primary_color_hex === 'string' && body.primary_color_hex.toUpperCase() !== '#1F3A5F');
+
+    if (!hasIncomingRichData) {
+      return res.status(400).json({ error: 'Bad Request', message: 'No custom branding to seed.' });
+    }
+
+    const now = new Date().toISOString();
+    const brandingPayload = sanitizeBrandingInput(body, existingBranding);
+    await upsertSetting('institutional_branding', JSON.stringify(brandingPayload), 'ADMIN_INITIAL_SEED', now);
+
+    const ruleRecord = await getSettingByKey('completion_rule');
+    const rule = ruleRecord ? ruleRecord.value : 'ModeA_Strict';
+
+    broadcast('settings_updated', {
+      completion_rule: rule,
+      branding_configured: true,
+      branding: brandingPayload,
+      updated_at: now,
+      updated_by: 'ADMIN_INITIAL_SEED',
+    });
+
+    res.json({
+      status: 'seeded',
       completion_rule: rule,
       branding_configured: true,
       branding: brandingPayload,

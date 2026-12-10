@@ -115,11 +115,32 @@ app.get('/api', (req, res) => {
 const webPublicDir = path.join(__dirname, '..', 'public');
 const webIndexFile = path.join(webPublicDir, 'index.html');
 if (fs.existsSync(webIndexFile)) {
-  app.use(express.static(webPublicDir));
+  app.use(
+    express.static(webPublicDir, {
+      setHeaders: (res, filePath) => {
+        const base = path.basename(filePath).toLowerCase();
+        if (
+          base === 'index.html' ||
+          base === 'flutter_bootstrap.js' ||
+          base === 'flutter_service_worker.js' ||
+          base === 'main.dart.js' ||
+          base === 'version.json' ||
+          base === 'manifest.json'
+        ) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+      },
+    })
+  );
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api' || req.path === '/ws') {
       return next();
     }
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.sendFile(webIndexFile);
   });
 } else {

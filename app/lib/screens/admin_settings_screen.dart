@@ -23,6 +23,11 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   late TextEditingController _accentHexController;
   final TextEditingController _newAdminPwController = TextEditingController();
   final TextEditingController _confirmAdminPwController = TextEditingController();
+  final FocusNode _orgNameFocus = FocusNode();
+  final FocusNode _orgSubtitleFocus = FocusNode();
+  final FocusNode _primaryHexFocus = FocusNode();
+  final FocusNode _accentHexFocus = FocusNode();
+  bool _isSyncingCloudSettings = false;
 
   @override
   void initState() {
@@ -50,6 +55,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     _accentHexController.dispose();
     _newAdminPwController.dispose();
     _confirmAdminPwController.dispose();
+    _orgNameFocus.dispose();
+    _orgSubtitleFocus.dispose();
+    _primaryHexFocus.dispose();
+    _accentHexFocus.dispose();
     super.dispose();
   }
 
@@ -57,6 +66,18 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
     final settings = appState.settings;
+    if (!_orgNameFocus.hasFocus && _orgNameController.text != settings.organizationName) {
+      _orgNameController.text = settings.organizationName;
+    }
+    if (!_orgSubtitleFocus.hasFocus && _orgSubtitleController.text != settings.organizationSubtitle) {
+      _orgSubtitleController.text = settings.organizationSubtitle;
+    }
+    if (!_primaryHexFocus.hasFocus && _primaryHexController.text != settings.primaryColorHex) {
+      _primaryHexController.text = settings.primaryColorHex;
+    }
+    if (!_accentHexFocus.hasFocus && _accentHexController.text != settings.accentColorHex) {
+      _accentHexController.text = settings.accentColorHex;
+    }
 
     if (!appState.isAdmin) {
       return Center(
@@ -487,6 +508,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       builder: (context, constraints) {
                         final primField = TextField(
                           controller: _primaryHexController,
+                          focusNode: _primaryHexFocus,
                           decoration: const InputDecoration(
                             labelText: 'Primary Color Hex (e.g. #1F3A5F)',
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -494,6 +516,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         );
                         final accField = TextField(
                           controller: _accentHexController,
+                          focusNode: _accentHexFocus,
                           decoration: const InputDecoration(
                             labelText: 'Accent Color Hex (e.g. #B8923A)',
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -546,16 +569,54 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       const SizedBox(height: 24),
 
                       // ORGANIZATION LETTERHEAD & PDF BRANDING (ADMIN ONLY - HIDDEN FROM MEMBERS)
-                      Text(
-                      'OFFICIAL ORGANIZATION LETTERHEAD & PDF BANNER',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: InstitutionalTheme.primaryNavy,
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'OFFICIAL ORGANIZATION LETTERHEAD & PDF BANNER',
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: InstitutionalTheme.primaryNavy,
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: _isSyncingCloudSettings
+                                ? null
+                                : () async {
+                                    setState(() => _isSyncingCloudSettings = true);
+                                    appState.updateSettings(
+                                      settings.copyWith(
+                                        organizationName: _orgNameController.text.trim().isNotEmpty
+                                            ? _orgNameController.text.trim()
+                                            : settings.organizationName,
+                                        organizationSubtitle: _orgSubtitleController.text.trim(),
+                                      ),
+                                    );
+                                    final err = await appState.syncAllAdminSettingsToCloud();
+                                    if (!context.mounted) return;
+                                    setState(() => _isSyncingCloudSettings = false);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          err ?? 'Theme, letterhead banner, header titles, and all records synced to every account & device!',
+                                        ),
+                                        backgroundColor: err == null
+                                            ? InstitutionalTheme.statusCompleted
+                                            : InstitutionalTheme.statusEliminated,
+                                      ),
+                                    );
+                                  },
+                            icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+                            label: Text(_isSyncingCloudSettings ? 'SYNCING...' : 'SYNC HEADER & THEME TO ALL DEVICES'),
+                          ),
+                        ],
                       ),
-                    ),
                     const SizedBox(height: 6),
                     const Text(
                       'Upload your organization high-resolution letterhead banner, customize alignment, and scale for formal PDF meeting proceedings and audit exports.',
@@ -582,10 +643,12 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       builder: (context, constraints) {
                         final orgField = TextField(
                           controller: _orgNameController,
+                          focusNode: _orgNameFocus,
                           decoration: const InputDecoration(labelText: 'Organization / Institution Name'),
                         );
                         final subField = TextField(
                           controller: _orgSubtitleController,
+                          focusNode: _orgSubtitleFocus,
                           decoration: const InputDecoration(labelText: 'Department / Sub-header (e.g. Office of Secretariat)'),
                         );
                         void saveHeaders() {
@@ -747,9 +810,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                                   onPressed: () {
                                     appState.updateSettings(
                                       settings.copyWith(
-                                        letterheadBase64: null,
+                                        clearLetterhead: true,
                                         enableLetterhead: false,
                                       ),
+                                      explicitClearLetterhead: true,
                                     );
                                   },
                                   icon: const Icon(Icons.delete_outline, size: 16),

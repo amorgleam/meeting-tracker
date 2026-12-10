@@ -106,6 +106,7 @@ void main() {
         meetingId: 'meet-101',
         parentTaskId: 'task-new-1',
         title: 'Procure Fingerprint Readers',
+        description: 'Optical biometric scanners x12',
         status: 'Pending',
         assignedMemberIds: ['mem-2'],
         originMeetingDate: now,
@@ -168,7 +169,8 @@ void main() {
       );
 
       expect(exportPath, isNotEmpty);
-      expect(exportPath.endsWith('.xlsx'), isTrue);
+      expect(exportPath.endsWith('Noon Meeting 2026.11.24.xlsx'), isTrue);
+      expect(ExportService.formatMeetingExportBaseName(testMeeting), 'Noon Meeting 2026.11.24');
 
       final decoded = Excel.decodeBytes(bytes);
       expect(decoded.tables.keys, contains('Section A - New Tasks'));
@@ -176,19 +178,21 @@ void main() {
       expect(decoded.tables.keys, contains('Section D - Deadline Changes'));
 
       final secA = decoded['Section A - New Tasks'];
-      // Header row has Main Task (col 0) immediately followed by Subtask (col 1)
+      // Header row has Main Task (col 0), Subtask (col 1), Description (col 2)
       expect(secA.rows[0][0]?.value?.toString(), 'Main Task');
       expect(secA.rows[0][1]?.value?.toString(), 'Subtask');
+      expect(secA.rows[0][2]?.value?.toString(), 'Description');
       // Row 1: New Main Task (Subtask column is '-' with no non-ASCII symbol)
       expect(secA.rows[1][0]?.value?.toString(), 'Deploy Institutional Biometric Terminals');
       expect(secA.rows[1][1]?.value?.toString(), '-');
-      // Row 2: Its Subtask (Main Task column is blank so it does NOT repeat the parent main task!)
+      // Row 2: Its Subtask (Main Task column is blank, Description column has description)
       expect(secA.rows[2][0]?.value?.toString() ?? '', '');
       expect(secA.rows[2][1]?.value?.toString(), 'Procure Fingerprint Readers');
+      expect(secA.rows[2][2]?.value?.toString(), 'Optical biometric scanners x12');
       // Row 3: Past-task new subtask shows past parent once and clean subtask title
       expect(secA.rows[3][0]?.value?.toString(), contains('Upgrade High-Security Vault Sensors'));
       expect(secA.rows[3][1]?.value?.toString(), 'Calibrate Thermal Sensor Array');
-      expect(secA.rows[3][7]?.value?.toString(), contains('New subtask added for past meeting task'));
+      expect(secA.rows[3][8]?.value?.toString(), contains('New subtask added for past meeting task'));
     });
 
     test('Master Task Ledger Excel generation contains all filtered tasks', () async {
