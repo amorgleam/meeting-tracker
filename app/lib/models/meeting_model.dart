@@ -1,17 +1,26 @@
 import 'model_helpers.dart';
 
 class Meeting {
+  static const String typeManagement = 'MANAGEMENT';
+  static const String typePrincipal = 'PRINCIPAL';
+
   final String id;
   final DateTime meetingDate;
   final String title;
   final List<String> attendeeMemberIds;
   final String status; // 'In Progress', 'Adjourned'
   final String notes;
+  final String meetingType; // 'MANAGEMENT' (M) or 'PRINCIPAL' (P)
   final DateTime createdAt;
   final DateTime updatedAt;
   final int version;
   final bool isDeleted;
   final String deviceId;
+
+  bool get isPrincipalMeeting => meetingType.toUpperCase() == typePrincipal;
+  bool get isManagementMeeting => !isPrincipalMeeting;
+  String get trackCode => isPrincipalMeeting ? 'P' : 'M';
+  String get trackLabel => isPrincipalMeeting ? 'Principal Meeting' : 'Management Meeting';
 
   Meeting({
     required this.id,
@@ -20,6 +29,7 @@ class Meeting {
     this.attendeeMemberIds = const [],
     this.status = 'In Progress',
     this.notes = '',
+    this.meetingType = typeManagement,
     required this.createdAt,
     required this.updatedAt,
     this.version = 1,
@@ -34,6 +44,7 @@ class Meeting {
     List<String>? attendeeMemberIds,
     String? status,
     String? notes,
+    String? meetingType,
     DateTime? createdAt,
     DateTime? updatedAt,
     int? version,
@@ -47,6 +58,7 @@ class Meeting {
       attendeeMemberIds: attendeeMemberIds ?? this.attendeeMemberIds,
       status: status ?? this.status,
       notes: notes ?? this.notes,
+      meetingType: meetingType ?? this.meetingType,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       version: version ?? this.version,
@@ -63,6 +75,7 @@ class Meeting {
       'attendee_member_ids': attendeeMemberIds,
       'status': status,
       'notes': notes,
+      'meeting_type': meetingType,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
       'version': version,
@@ -72,13 +85,22 @@ class Meeting {
   }
 
   factory Meeting.fromJson(Map<String, dynamic> json) {
+    final rawTitle = json['title']?.toString() ?? '';
+    final rawType = json['meeting_type']?.toString().toUpperCase() ?? '';
+    final resolvedType = rawType == typePrincipal
+        ? typePrincipal
+        : (rawType == typeManagement
+            ? typeManagement
+            : (rawTitle.toLowerCase().contains('principal') ? typePrincipal : typeManagement));
+
     return Meeting(
       id: json['id'].toString(),
       meetingDate: parseIsoDate(json['meeting_date']),
-      title: json['title']?.toString() ?? '',
+      title: rawTitle,
       attendeeMemberIds: parseIdList(json['attendee_member_ids']),
       status: json['status']?.toString() ?? 'In Progress',
       notes: json['notes']?.toString() ?? '',
+      meetingType: resolvedType,
       createdAt: parseIsoDate(json['created_at']),
       updatedAt: parseIsoDate(json['updated_at']),
       version: (json['version'] as num?)?.toInt() ?? 1,

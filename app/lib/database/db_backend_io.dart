@@ -47,6 +47,7 @@ class LocalDbBackendIo implements LocalDbBackend {
         attendee_member_ids TEXT,
         status TEXT NOT NULL DEFAULT 'In Progress',
         notes TEXT,
+        meeting_type TEXT NOT NULL DEFAULT 'MANAGEMENT',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1,
@@ -125,6 +126,9 @@ class LocalDbBackendIo implements LocalDbBackend {
     try {
       _db!.execute('ALTER TABLE tasks ADD COLUMN deadline TEXT;');
     } catch (_) {}
+    try {
+      _db!.execute("ALTER TABLE meetings ADD COLUMN meeting_type TEXT NOT NULL DEFAULT 'MANAGEMENT';");
+    } catch (_) {}
     _db!.execute('CREATE INDEX IF NOT EXISTS idx_tasks_meeting ON tasks(meeting_id);');
     _db!.execute('CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_task_id);');
     _db!.execute('CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);');
@@ -168,8 +172,8 @@ class LocalDbBackendIo implements LocalDbBackend {
   void insertMeeting(Meeting meeting, {bool enqueueOutbox = true}) {
     if (_db == null) return;
     final stmt = _db!.prepare('''
-      INSERT OR REPLACE INTO meetings (id, meeting_date, title, attendee_member_ids, status, notes, created_at, updated_at, version, is_deleted, device_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+      INSERT OR REPLACE INTO meetings (id, meeting_date, title, attendee_member_ids, status, notes, meeting_type, created_at, updated_at, version, is_deleted, device_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     ''');
     stmt.execute([
       meeting.id,
@@ -178,6 +182,7 @@ class LocalDbBackendIo implements LocalDbBackend {
       jsonEncode(meeting.attendeeMemberIds),
       meeting.status,
       meeting.notes,
+      meeting.meetingType,
       meeting.createdAt.toIso8601String(),
       meeting.updatedAt.toIso8601String(),
       meeting.version,

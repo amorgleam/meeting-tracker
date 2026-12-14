@@ -271,6 +271,61 @@ void main() {
       expect(appState.savedLoginIdentifier, 'admin');
       expect(appState.savedLoginPasscode, 'Admin@123');
 
+      // Re-sign in as Admin to test Management (M) vs Principal (P) meeting segregation & attendance
+      await appState.signIn('admin', 'Admin@123', rememberCredentials: true);
+      final principalMember = appState.addMember(
+        name: 'Principal Jiffry',
+        email: 'principal@institution.gov',
+        designation: 'Principal',
+      );
+      expect(appState.getMembersForMeetingType('MANAGEMENT').any((m) => m.id == principalMember.id), isFalse);
+      expect(appState.getMembersForMeetingType('PRINCIPAL').any((m) => m.id == principalMember.id), isTrue);
+
+      final mPrincipal1 = appState.startMeeting(
+        DateTime(2026, 12, 12),
+        title: 'Meeting with Principal',
+        meetingType: 'PRINCIPAL',
+      );
+      final pTask = appState.addMainTask(title: 'Principal Farewell Plan')!;
+      appState.endMeeting();
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final mMgmtNext = appState.startMeeting(
+        DateTime(2026, 12, 14),
+        title: 'Regular Management Session',
+        meetingType: 'MANAGEMENT',
+      );
+      final mTask = appState.addMainTask(title: 'Management Budget Check')!;
+      // Management meeting MUST carry forward only Management past tasks (not Principal tasks)
+      final mgmtCarried = appState.getCarriedForwardTasks(targetMeeting: mMgmtNext);
+      expect(mgmtCarried.any((t) => t.id == pTask.id), isFalse);
+      expect(mgmtCarried.any((t) => t.id == pastMainTask.id), isTrue);
+      appState.endMeeting();
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final mPrincipal2 = appState.startMeeting(
+        DateTime(2026, 12, 15),
+        title: 'Follow-up Principal Meeting',
+        meetingType: 'PRINCIPAL',
+      );
+      // Principal meeting MUST carry forward ONLY Principal past tasks (not Management tasks)
+      final principalCarried = appState.getCarriedForwardTasks(targetMeeting: mPrincipal2);
+      expect(principalCarried.any((t) => t.id == pTask.id), isTrue);
+      expect(principalCarried.any((t) => t.id == mTask.id), isFalse);
+      expect(principalCarried.any((t) => t.id == pastMainTask.id), isFalse);
+      appState.endMeeting();
+
+      // Track codes M and P filter Executive Reports tabs cleanly while ALL includes both
+      expect(appState.getTaskTrackCode(pTask), 'P');
+      expect(appState.getTaskTrackCode(mTask), 'M');
+      expect(appState.getMainTasks(trackFilter: 'P').map((t) => t.id), contains(pTask.id));
+      expect(appState.getMainTasks(trackFilter: 'P').map((t) => t.id), isNot(contains(mTask.id)));
+      expect(appState.getMainTasks(trackFilter: 'M').map((t) => t.id), contains(mTask.id));
+      expect(appState.getMainTasks(trackFilter: 'M').map((t) => t.id), isNot(contains(pTask.id)));
+      expect(appState.getMainTasks(trackFilter: 'ALL').map((t) => t.id), containsAll([pTask.id, mTask.id]));
+      expect(mPrincipal1.isPrincipalMeeting, isTrue);
+
+      await appState.signOut();
       await appState.signIn('bob', 'BobPassword1', rememberCredentials: true);
       expect(appState.isAdmin, isFalse);
       appState.updateSettings(appState.settings.copyWith(primaryColorHex: '#1B4332'));

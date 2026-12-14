@@ -259,15 +259,16 @@ async function processMeetingMutation(incoming, deviceId) {
   } else {
     await db.query(`
       INSERT INTO meetings (
-        id, meeting_date, title, attendee_member_ids, status, notes,
+        id, meeting_date, title, attendee_member_ids, status, notes, meeting_type,
         created_at, updated_at, version, is_deleted, device_id
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
       ON CONFLICT (id) DO UPDATE SET
         meeting_date = EXCLUDED.meeting_date,
         title = EXCLUDED.title,
         attendee_member_ids = EXCLUDED.attendee_member_ids,
         status = EXCLUDED.status,
         notes = EXCLUDED.notes,
+        meeting_type = EXCLUDED.meeting_type,
         updated_at = EXCLUDED.updated_at,
         version = EXCLUDED.version,
         is_deleted = EXCLUDED.is_deleted,
@@ -279,6 +280,7 @@ async function processMeetingMutation(incoming, deviceId) {
       JSON.stringify(finalRecord.attendee_member_ids || []),
       finalRecord.status,
       finalRecord.notes || null,
+      (finalRecord.meeting_type || '').toUpperCase() === 'PRINCIPAL' ? 'PRINCIPAL' : 'MANAGEMENT',
       finalRecord.created_at,
       finalRecord.updated_at,
       finalRecord.version || 1,

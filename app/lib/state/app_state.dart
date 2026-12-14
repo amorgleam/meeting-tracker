@@ -1222,13 +1222,44 @@ class AppState extends ChangeNotifier {
   }
 
   // --- Meeting Operations ---
-  Meeting startMeeting(DateTime date, {String? title, List<String>? attendeeIds}) {
+  static bool isPrincipalMember(Member m) =>
+      m.designation.trim().toLowerCase().contains('principal');
+
+  List<Member> get managementMembers =>
+      List.unmodifiable(_members.where((m) => m.isActive && !isPrincipalMember(m)));
+
+  List<Member> get principalMeetingEligibleMembers =>
+      List.unmodifiable(_members.where((m) => m.isActive));
+
+  List<Member> getMembersForMeetingType(String meetingType) {
+    return meetingType.toUpperCase() == Meeting.typePrincipal
+        ? principalMeetingEligibleMembers
+        : managementMembers;
+  }
+
+  Meeting startMeeting(
+    DateTime date, {
+    String? title,
+    List<String>? attendeeIds,
+    String meetingType = Meeting.typeManagement,
+  }) {
+    final normalizedType = meetingType.toUpperCase() == Meeting.typePrincipal
+        ? Meeting.typePrincipal
+        : Meeting.typeManagement;
+    final dateSlug =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final defaultTitle = normalizedType == Meeting.typePrincipal
+        ? 'Meeting with Principal - $dateSlug'
+        : 'Executive Session - $dateSlug';
+    final eligible = getMembersForMeetingType(normalizedType).map((m) => m.id).toList();
+
     final meeting = Meeting(
       id: _uuid.v4(),
       meetingDate: date,
-      title: (title != null && title.trim().isNotEmpty) ? title.trim() : 'Executive Session - ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-      attendeeMemberIds: attendeeIds ?? _members.where((m) => m.isActive).map((m) => m.id).toList(),
+      title: (title != null && title.trim().isNotEmpty) ? title.trim() : defaultTitle,
+      attendeeMemberIds: attendeeIds ?? eligible,
       status: 'In Progress',
+      meetingType: normalizedType,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       deviceId: _settings.deviceId,
@@ -1798,8 +1829,38 @@ class AppState extends ChangeNotifier {
     return _tasks.where((t) => t.parentTaskId == parentTaskId && !t.isDeleted).toList();
   }
 
-  List<TaskItem> getMainTasks() {
-    return _tasks.where((t) => t.isMainTask && !t.isDeleted).toList();
+  Meeting? getMeetingById(String meetingId) {
+    for (final m in _meetings) {
+      if (m.id == meetingId) return m;
+    }
+    return null;
+  }
+
+  /// Resolves whether [task] belongs to a Management ('MANAGEMENT' / M) or Principal ('PRINCIPAL' / P) meeting
+  String getTaskMeetingType(TaskItem task) {
+    final direct = getMeetingById(task.meetingId);
+    if (direct != null) return direct.meetingType;
+    if (task.parentTaskId != null) {
+      final parent = getParentMainTask(task);
+      if (parent != null) {
+        final pm = getMeetingById(parent.meetingId);
+        if (pm != null) return pm.meetingType;
+      }
+    }
+    return Meeting.typeManagement;
+  }
+
+  /// Short track indicator: 'M' for Management Meeting, 'P' for Principal Meeting
+  String getTaskTrackCode(TaskItem task) =>
+      getTaskMeetingType(task).toUpperCase() == Meeting.typePrincipal ? 'P' : 'M';
+
+  List<TaskItem> getMainTasks({String trackFilter = 'ALL'}) {
+    return _tasks.where((t) {
+      if (!t.isMainTask || t.isDeleted) return false;
+      if (trackFilter == 'M') return getTaskTrackCode(t) == 'M';
+      if (trackFilter == 'P') return getTaskTrackCode(t) == 'P';
+      return true;
+    }).toList();
   }
 
   /// Expands a list of main tasks so each main task is immediately followed by all its subtasks
@@ -1843,10 +1904,16 @@ class AppState extends ChangeNotifier {
       999,
     );
 
+    final targetType = refMeeting.meetingType.toUpperCase();
+
     return _tasks.where((t) {
       if (!t.isMainTask || t.isDeleted) return false;
       // Must not be a task originated in this meeting
       if (t.meetingId == refMeeting.id) return false;
+      // Strictly segregate past tasks by meeting type:
+      // Principal meetings carry forward ONLY Principal past tasks;
+      // Management meetings carry forward ONLY Management past tasks.
+      if (getTaskMeetingType(t).toUpperCase() != targetType) return false;
 
       final subs = getSubtasks(t.id);
       final hasNewSubtaskInThisMeeting = subs.any((s) => s.meetingId == refMeeting.id);

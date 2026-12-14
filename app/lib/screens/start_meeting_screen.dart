@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../theme/institutional_theme.dart';
 import '../state/app_state.dart';
+import '../models/meeting_model.dart';
 
 class StartMeetingScreen extends StatefulWidget {
   const StartMeetingScreen({super.key});
@@ -13,6 +14,7 @@ class StartMeetingScreen extends StatefulWidget {
 
 class _StartMeetingScreenState extends State<StartMeetingScreen> {
   DateTime _selectedDate = DateTime.now();
+  String _meetingType = Meeting.typeManagement;
   final _titleController = TextEditingController();
   final _notesController = TextEditingController();
   final Set<String> _selectedAttendeeIds = {};
@@ -20,12 +22,26 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
   @override
   void initState() {
     super.initState();
-    // Default to all active members selected
+    // Default to eligible active members for Management Meeting
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final members = context.read<AppState>().members;
+      if (!mounted) return;
+      final eligible = context.read<AppState>().getMembersForMeetingType(_meetingType);
       setState(() {
-        _selectedAttendeeIds.addAll(members.where((m) => m.isActive).map((m) => m.id));
+        _selectedAttendeeIds
+          ..clear()
+          ..addAll(eligible.map((m) => m.id));
       });
+    });
+  }
+
+  void _selectMeetingType(AppState appState, String type) {
+    if (_meetingType == type) return;
+    final eligible = appState.getMembersForMeetingType(type);
+    setState(() {
+      _meetingType = type;
+      _selectedAttendeeIds
+        ..clear()
+        ..addAll(eligible.map((m) => m.id));
     });
   }
 
@@ -66,7 +82,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final members = appState.members.where((m) => m.isActive).toList();
+    final members = appState.getMembersForMeetingType(_meetingType);
     final dateFormat = DateFormat('EEEE, MMMM d, yyyy');
 
     return SingleChildScrollView(
@@ -145,6 +161,64 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // MEETING TYPE SELECTOR: Management Meeting (M) vs Meeting with Principal (P)
+                    Text(
+                      'MEETING TYPE (MANAGEMENT OR WITH PRINCIPAL)',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: InstitutionalTheme.primaryNavy,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Management Meetings carry forward only Management past tasks; Principal Meetings carry forward only Principal past tasks.',
+                      style: TextStyle(fontSize: 12, color: InstitutionalTheme.textMuted),
+                    ),
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isNarrow = constraints.maxWidth < 520;
+                        final mgmtCard = _buildMeetingTypeOption(
+                          code: 'M',
+                          title: 'Management Meeting',
+                          subtitle: 'Management Members only',
+                          isSelected: _meetingType == Meeting.typeManagement,
+                          onTap: () => _selectMeetingType(appState, Meeting.typeManagement),
+                        );
+                        final principalCard = _buildMeetingTypeOption(
+                          code: 'P',
+                          title: 'Meeting with Principal',
+                          subtitle: 'Management Members + Principal',
+                          isSelected: _meetingType == Meeting.typePrincipal,
+                          onTap: () => _selectMeetingType(appState, Meeting.typePrincipal),
+                        );
+                        if (isNarrow) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              mgmtCard,
+                              const SizedBox(height: 10),
+                              principalCard,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: mgmtCard),
+                            const SizedBox(width: 12),
+                            Expanded(child: principalCard),
+                          ],
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 20),
+
                     // REQUIREMENT 1: "select the meeting date first (title and attendees optional)"
                     Text(
                       'STEP 1: MANDATORY MEETING DATE SELECTION',
@@ -350,6 +424,7 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
                             _selectedDate,
                             title: _titleController.text.trim(),
                             attendeeIds: _selectedAttendeeIds.toList(),
+                            meetingType: _meetingType,
                           );
                         },
                         icon: Icon(Icons.gavel, color: InstitutionalTheme.goldAccent, size: 20),
@@ -369,6 +444,83 @@ class _StartMeetingScreenState extends State<StartMeetingScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMeetingTypeOption({
+    required String code,
+    required String title,
+    required String subtitle,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final isPrincipal = code == 'P';
+    final accent = isPrincipal ? const Color(0xFFB45309) : InstitutionalTheme.primaryNavy;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(3),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isPrincipal ? const Color(0xFFFFFBEB) : InstitutionalTheme.creamSurface)
+              : Colors.white,
+          border: Border.all(
+            color: isSelected ? accent : InstitutionalTheme.borderLedger,
+            width: isSelected ? 1.8 : 1,
+          ),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isSelected ? accent : InstitutionalTheme.creamSurface,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(color: accent),
+              ),
+              child: Text(
+                code,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: isSelected ? Colors.white : accent,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: isSelected ? accent : InstitutionalTheme.textMuted,
+              size: 18,
+            ),
+          ],
         ),
       ),
     );

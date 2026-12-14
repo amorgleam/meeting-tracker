@@ -314,21 +314,29 @@ router.get('/:id', async (req, res) => {
 
 // POST /api/v1/meetings - Convene formal meeting
 router.post('/', verifyToken, requireRole(['ADMIN', 'SECRETARY']), async (req, res) => {
-  const { meeting_date, title, attendee_member_ids, notes, device_id } = req.body;
+  const { meeting_date, title, attendee_member_ids, notes, device_id, meeting_type } = req.body;
 
   if (!meeting_date) {
     return res.status(400).json({ error: 'Bad Request', message: 'meeting_date is required to convene a session.' });
   }
+
+  const normalizedType =
+    (meeting_type || '').toUpperCase() === 'PRINCIPAL' || (title || '').toLowerCase().includes('principal')
+      ? 'PRINCIPAL'
+      : 'MANAGEMENT';
 
   const id = uuidv4();
   const now = new Date().toISOString();
   const meeting = {
     id,
     meeting_date: new Date(meeting_date).toISOString(),
-    title: title || `Executive Session - ${meeting_date.substring(0, 10)}`,
+    title: title || (normalizedType === 'PRINCIPAL'
+      ? `Meeting with Principal - ${meeting_date.substring(0, 10)}`
+      : `Executive Session - ${meeting_date.substring(0, 10)}`),
     attendee_member_ids: attendee_member_ids || [],
     status: 'In Progress',
     notes: notes || '',
+    meeting_type: normalizedType,
     created_at: now,
     updated_at: now,
     version: 1,
@@ -341,8 +349,8 @@ router.post('/', verifyToken, requireRole(['ADMIN', 'SECRETARY']), async (req, r
       db.memoryStore.meetings.set(id, meeting);
     } else {
       await db.query(`
-        INSERT INTO meetings (id, meeting_date, title, attendee_member_ids, status, notes, created_at, updated_at, version, is_deleted, device_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        INSERT INTO meetings (id, meeting_date, title, attendee_member_ids, status, notes, meeting_type, created_at, updated_at, version, is_deleted, device_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
       `, [
         meeting.id,
         meeting.meeting_date,
@@ -350,6 +358,7 @@ router.post('/', verifyToken, requireRole(['ADMIN', 'SECRETARY']), async (req, r
         JSON.stringify(meeting.attendee_member_ids),
         meeting.status,
         meeting.notes,
+        meeting.meeting_type,
         meeting.created_at,
         meeting.updated_at,
         meeting.version,

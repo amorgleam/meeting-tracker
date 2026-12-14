@@ -85,3 +85,47 @@ class StatusChip extends StatelessWidget {
     return chip;
   }
 }
+
+/// Compact badge showing whether a meeting or task belongs to Management ('M') or Principal ('P')
+class TrackBadge extends StatelessWidget {
+  final String trackCode; // 'M' or 'P'
+  final bool showFullLabel;
+
+  const TrackBadge({
+    super.key,
+    required this.trackCode,
+    this.showFullLabel = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPrincipal = trackCode.toUpperCase() == 'P';
+    final bgColor = isPrincipal ? const Color(0xFFFEF3C7) : InstitutionalTheme.primaryNavy.withOpacity(0.08);
+    final borderColor = isPrincipal ? const Color(0xFFD97706) : InstitutionalTheme.primaryNavy;
+    final textColor = isPrincipal ? const Color(0xFF92400E) : InstitutionalTheme.primaryNavy;
+    final label = showFullLabel
+        ? (isPrincipal ? 'P • PRINCIPAL MEETING' : 'M • MANAGEMENT MEETING')
+        : (isPrincipal ? 'P' : 'M');
+
+    return Tooltip(
+      message: isPrincipal ? 'Meeting with Principal (P)' : 'Management Meeting (M)',
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: showFullLabel ? 8 : 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: bgColor,
+          border: Border.all(color: borderColor, width: 1),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.4,
+            color: textColor,
+          ),
+        ),
+      ),
+    );
+  }
+}

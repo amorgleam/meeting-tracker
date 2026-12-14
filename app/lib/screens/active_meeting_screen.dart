@@ -131,6 +131,8 @@ class _ActiveMeetingScreenState extends State<ActiveMeetingScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        TrackBadge(trackCode: meeting.trackCode, showFullLabel: true),
+                        const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             dateFormat.format(meeting.meetingDate),

@@ -327,6 +327,7 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
+                              TrackBadge(trackCode: appState.getTaskTrackCode(task)),
                               Text(
                                 task.title,
                                 style: TextStyle(
@@ -654,10 +655,12 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                 try {
                   final appState = context.read<AppState>();
                   final expanded = appState.expandMainTasksWithSubtasks(tasks);
+                  final trackMap = {for (final t in expanded) t.id: appState.getTaskTrackCode(t)};
                   final path = await ExportService.exportTaskLedgerToExcel(
                     tasks: expanded,
                     allTasks: appState.tasks,
                     members: members,
+                    trackByTaskId: trackMap,
                     filterName: widget.title,
                   );
                   if (context.mounted) {
@@ -688,11 +691,13 @@ class _TaskLedgerScreenState extends State<TaskLedgerScreen> {
                 try {
                   final appState = context.read<AppState>();
                   final expanded = appState.expandMainTasksWithSubtasks(tasks);
+                  final trackMap = {for (final t in expanded) t.id: appState.getTaskTrackCode(t)};
                   await ExportService.exportTaskLedgerToPdf(
                     context: context,
                     tasks: expanded,
                     allTasks: appState.tasks,
                     members: members,
+                    trackByTaskId: trackMap,
                     filterName: widget.title,
                     settings: appState.settings,
                   );

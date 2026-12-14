@@ -15,8 +15,34 @@ class ReportsScreen extends StatefulWidget {
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProviderStateMixin {
   int _selectedMonths = 1; // 1, 2, 3, 6, 12
+  late TabController _tabController;
+  String _selectedTrack = 'ALL'; // 'ALL', 'M', 'P'
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        final next = _tabController.index == 0 ? 'ALL' : (_tabController.index == 1 ? 'M' : 'P');
+        if (_selectedTrack != next) {
+          setState(() => _selectedTrack = next);
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  String get _scopeLabel => _selectedTrack == 'M'
+      ? 'M — MANAGEMENT MEETINGS'
+      : (_selectedTrack == 'P' ? 'P — PRINCIPAL MEETINGS' : 'ALL MEETINGS (M + P)');
 
   @override
   Widget build(BuildContext context) {
@@ -24,8 +50,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final now = DateTime.now();
     final cutoffDate = DateTime(now.year, now.month - _selectedMonths, now.day);
 
-    // Filter main tasks within period
-    final periodTasks = appState.getMainTasks().where((t) {
+    // Filter main tasks within period & selected report tab (ALL / M / P)
+    final periodTasks = appState.getMainTasks(trackFilter: _selectedTrack).where((t) {
       return t.createdAt.isAfter(cutoffDate);
     }).toList();
 
@@ -37,9 +63,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     final completionRate = totalCount > 0 ? ((completedCount / totalCount) * 100).toStringAsFixed(1) : '0.0';
 
-    // Long pending tasks (> 14 days)
+    // Long pending tasks (> 14 days) scoped to selected tab
     final longPendingCutoff = now.subtract(const Duration(days: 14));
-    final longPendingTasks = appState.pendingTasks.where((t) => t.createdAt.isBefore(longPendingCutoff)).toList();
+    final longPendingTasks = appState.pendingTasks.where((t) {
+      if (!t.createdAt.isBefore(longPendingCutoff)) return false;
+      if (_selectedTrack == 'ALL') return true;
+      return appState.getTaskTrackCode(t) == _selectedTrack;
+    }).toList();
+
+    // Scoped tasks for Member Workload table
+    final scopedAllTasks = appState.tasks.where((t) {
+      if (t.isDeleted) return false;
+      if (_selectedTrack == 'ALL') return true;
+      return appState.getTaskTrackCode(t) == _selectedTrack;
+    }).toList();
+
+    final scopedMembers = appState.members.where((m) {
+      final hasTasks = scopedAllTasks.any((t) => t.assignedMemberIds.contains(m.id));
+      if (!m.isActive) return hasTasks;
+      if (_selectedTrack == 'M' && AppState.isPrincipalMember(m)) return hasTasks;
+      return true;
+    }).toList();
 
     final isMobile = MediaQuery.of(context).size.width < 640;
 
@@ -100,8 +144,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         months: _selectedMonths,
                         periodTasks: periodTasks,
                         longPendingTasks: longPendingTasks,
-                        members: appState.members,
+                        members: scopedMembers,
                         completionRate: completionRate,
+                        scopeLabel: _scopeLabel,
+                        trackCode: _selectedTrack,
                       ),
                       icon: const Icon(Icons.print, size: 16),
                       label: const Text('EXPORT REPORT', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -126,6 +172,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ],
                     );
                   },
+                ),
+              ),
+
+              Container(
+                color: Colors.white,
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: isMobile,
+                  labelColor: InstitutionalTheme.primaryNavy,
+                  unselectedLabelColor: InstitutionalTheme.textMuted,
+                  indicatorColor: InstitutionalTheme.goldAccent,
+                  indicatorWeight: 3,
+                  labelStyle: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w700, fontSize: 12.5),
+                  onTap: (idx) {
+                    final next = idx == 0 ? 'ALL' : (idx == 1 ? 'M' : 'P');
+                    setState(() => _selectedTrack = next);
+                  },
+                  tabs: const [
+                    Tab(text: 'ALL REPORTS (M + P)'),
+                    Tab(text: 'M — MANAGEMENT'),
+                    Tab(text: 'P — PRINCIPAL'),
+                  ],
                 ),
               ),
 
@@ -253,12 +321,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                       _TableHeader('PENDING'),
                                     ],
                                   ),
-                                  ...appState.members
-                                      .where((m) =>
-                                          m.isActive ||
-                                          appState.tasks.any((t) => !t.isDeleted && t.assignedMemberIds.contains(m.id)))
-                                      .map((member) {
-                                    final memberTasks = appState.tasks.where((t) => !t.isDeleted && t.assignedMemberIds.contains(member.id)).toList();
+                                  ...scopedMembers.map((member) {
+                                    final memberTasks = scopedAllTasks.where((t) => t.assignedMemberIds.contains(member.id)).toList();
                                     final mComp = memberTasks.where((t) => t.status == 'Completed').length;
                                     final mProg = memberTasks.where((t) => t.status == 'In Progress').length;
                                     final mPend = memberTasks.where((t) => t.status == 'Pending').length;
@@ -338,7 +402,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   final titleBlock = Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(task.title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          TrackBadge(trackCode: appState.getTaskTrackCode(task)),
+                                          Text(task.title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: InstitutionalTheme.primaryNavy)),
+                                        ],
+                                      ),
                                       Text('Originated in session: $originStr', style: const TextStyle(fontSize: 11, color: InstitutionalTheme.textMuted)),
                                     ],
                                   );
@@ -412,6 +484,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     required List<TaskItem> longPendingTasks,
     required List<Member> members,
     required String completionRate,
+    required String scopeLabel,
+    required String trackCode,
   }) {
     showDialog(
       context: context,
@@ -451,12 +525,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 try {
                   final appState = context.read<AppState>();
                   final expandedPeriod = appState.expandMainTasksWithSubtasks(periodTasks);
+                  final trackMap = {for (final t in expandedPeriod) t.id: appState.getTaskTrackCode(t)};
                   final path = await ExportService.exportReportToExcel(
                     months: months,
                     periodTasks: expandedPeriod,
                     allTasks: appState.tasks,
                     longPendingTasks: longPendingTasks,
                     members: members,
+                    trackByTaskId: trackMap,
+                    reportScope: scopeLabel,
                     completionRate: completionRate,
                   );
                   if (context.mounted) {
@@ -487,6 +564,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 try {
                   final appState = context.read<AppState>();
                   final expandedPeriod = appState.expandMainTasksWithSubtasks(periodTasks);
+                  final trackMap = {for (final t in expandedPeriod) t.id: appState.getTaskTrackCode(t)};
                   await ExportService.exportReportToPdf(
                     context: context,
                     months: months,
@@ -494,6 +572,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     allTasks: appState.tasks,
                     longPendingTasks: longPendingTasks,
                     members: members,
+                    trackByTaskId: trackMap,
+                    reportScope: scopeLabel,
                     completionRate: completionRate,
                     settings: appState.settings,
                   );

@@ -3,15 +3,27 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../theme/institutional_theme.dart';
 import '../state/app_state.dart';
+import '../widgets/status_chip.dart';
 import 'meeting_detail_screen.dart';
 
-class PastMeetingsScreen extends StatelessWidget {
+class PastMeetingsScreen extends StatefulWidget {
   const PastMeetingsScreen({super.key});
+
+  @override
+  State<PastMeetingsScreen> createState() => _PastMeetingsScreenState();
+}
+
+class _PastMeetingsScreenState extends State<PastMeetingsScreen> {
+  String _trackFilter = 'ALL'; // 'ALL', 'M', 'P'
 
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final meetings = appState.meetings;
+    final meetings = appState.meetings.where((m) {
+      if (_trackFilter == 'M') return m.isManagementMeeting;
+      if (_trackFilter == 'P') return m.isPrincipalMeeting;
+      return true;
+    }).toList();
 
     return Container(
       color: InstitutionalTheme.creamBackground,
@@ -85,6 +97,36 @@ class PastMeetingsScreen extends StatelessWidget {
             ),
           ),
 
+          // Track Filter Bar: ALL / Management (M) / Principal (P)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            color: Colors.white,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final opt in [
+                  ('ALL', 'All Meetings'),
+                  ('M', 'M — Management Meetings'),
+                  ('P', 'P — Principal Meetings'),
+                ])
+                  ChoiceChip(
+                    label: Text(opt.$2),
+                    selected: _trackFilter == opt.$1,
+                    selectedColor: InstitutionalTheme.primaryNavy,
+                    labelStyle: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: _trackFilter == opt.$1 ? Colors.white : InstitutionalTheme.textDark,
+                    ),
+                    onSelected: (_) => setState(() => _trackFilter = opt.$1),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+
           // Meetings List
           Expanded(
             child: meetings.isEmpty
@@ -123,6 +165,7 @@ class PastMeetingsScreen extends StatelessWidget {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
+                                    TrackBadge(trackCode: meeting.trackCode),
                                     Text(
                                       meeting.title.isNotEmpty ? meeting.title : 'Institutional Session',
                                       style: TextStyle(

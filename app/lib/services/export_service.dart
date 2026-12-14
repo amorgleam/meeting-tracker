@@ -882,6 +882,7 @@ class ExportService {
     required List<TaskItem> tasks,
     List<TaskItem> allTasks = const [],
     required List<Member> members,
+    Map<String, String> trackByTaskId = const {},
     String filterName = 'ALL',
   }) async {
     final excel = Excel.createExcel();
@@ -903,6 +904,7 @@ class ExportService {
 
     sheet.appendRow([
       TextCellValue('Record ID'),
+      TextCellValue('Track (M/P)'),
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
       TextCellValue('Description'),
@@ -923,8 +925,10 @@ class ExportService {
     for (final spec in orderedRows) {
       final task = spec.task;
       final rowIdx = sheet.maxRows;
+      final trackCode = trackByTaskId[task.id] ?? 'M';
       sheet.appendRow([
         TextCellValue(task.id),
+        TextCellValue(trackCode),
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
         TextCellValue(task.description),
@@ -940,7 +944,7 @@ class ExportService {
         TextCellValue(spec.formattedNote),
       ]);
       if (spec.isMainRow) {
-        for (int col = 0; col < 14; col++) {
+        for (int col = 0; col < 15; col++) {
           sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
         }
       }
@@ -960,6 +964,7 @@ class ExportService {
     required List<TaskItem> tasks,
     List<TaskItem> allTasks = const [],
     required List<Member> members,
+    Map<String, String> trackByTaskId = const {},
     String filterName = 'ALL',
     AppSettings? settings,
   }) async {
@@ -1001,11 +1006,13 @@ class ExportService {
         },
         build: (pw.Context context) => [
           _buildStyledPdfTable(
-            headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Override?', 'Note'],
+            headers: ['Track', 'Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Origin Date', 'Initiated', 'Deadline', 'Override?', 'Note'],
             rows: orderedRows.map((spec) {
               final t = spec.task;
+              final trackCode = trackByTaskId[t.id] ?? 'M';
               return (
                 [
+                  trackCode,
                   spec.mainTaskTitle,
                   spec.subtaskTitle,
                   t.description,
@@ -1050,6 +1057,8 @@ class ExportService {
     List<TaskItem> allTasks = const [],
     required List<TaskItem> longPendingTasks,
     required List<Member> members,
+    Map<String, String> trackByTaskId = const {},
+    String reportScope = 'ALL MEETINGS (M + P)',
     required String completionRate,
   }) async {
     final excel = Excel.createExcel();
@@ -1066,6 +1075,7 @@ class ExportService {
     final eliminatedCount = kpiSource.where((t) => t.status == 'Eliminated').length;
 
     sheet.appendRow([TextCellValue('EXECUTIVE STATISTICAL & DOCKET VELOCITY REPORT')]);
+    sheet.appendRow([TextCellValue('Report Scope:'), TextCellValue(reportScope)]);
     sheet.appendRow([TextCellValue('Audit Horizon:'), TextCellValue('$months Months Window')]);
     sheet.appendRow([TextCellValue('Report Date:'), TextCellValue(_dateFormat.format(DateTime.now()))]);
     sheet.appendRow([TextCellValue('Total Main Tasks:'), IntCellValue(kpiSource.length)]);
@@ -1133,6 +1143,7 @@ class ExportService {
     final docketSheet = excel['Complete Docket & Subtasks'];
     docketSheet.appendRow([
       TextCellValue('Record ID'),
+      TextCellValue('Track (M/P)'),
       TextCellValue('Main Task'),
       TextCellValue('Subtask'),
       TextCellValue('Description'),
@@ -1151,6 +1162,7 @@ class ExportService {
 
     for (final spec in orderedRows) {
       final t = spec.task;
+      final trackCode = trackByTaskId[t.id] ?? 'M';
       final deadlineStr = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : 'None';
       final isDone = t.status == 'Completed';
       final finishedStr = isDone ? _dateOnlyFormat.format(t.updatedAt) : (t.status == 'Eliminated' ? 'Eliminated' : 'Open');
@@ -1161,6 +1173,7 @@ class ExportService {
       final rowIdx = docketSheet.maxRows;
       docketSheet.appendRow([
         TextCellValue(t.id),
+        TextCellValue(trackCode),
         TextCellValue(spec.mainTaskTitle),
         TextCellValue(spec.subtaskTitle),
         TextCellValue(t.description),
@@ -1175,7 +1188,7 @@ class ExportService {
         TextCellValue(spec.formattedNote),
       ]);
       if (spec.isMainRow) {
-        for (int col = 0; col < 13; col++) {
+        for (int col = 0; col < 14; col++) {
           docketSheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx)).cellStyle = mainStyle;
         }
       }
@@ -1197,6 +1210,8 @@ class ExportService {
     List<TaskItem> allTasks = const [],
     required List<TaskItem> longPendingTasks,
     required List<Member> members,
+    Map<String, String> trackByTaskId = const {},
+    String reportScope = 'ALL MEETINGS (M + P)',
     required String completionRate,
     AppSettings? settings,
   }) async {
@@ -1223,7 +1238,7 @@ class ExportService {
           return _buildHeaderBanner(
             settings: settings,
             defaultTitle: 'EXECUTIVE STATISTICAL & PROGRESS AUDIT REPORT',
-            subtitle: '$months-MONTH HORIZON',
+            subtitle: '$reportScope | $months-MONTH HORIZON',
             primaryColor: navyColor,
             accentColor: goldColor,
             borderCol: borderCol,
@@ -1307,9 +1322,10 @@ class ExportService {
           ),
           pw.SizedBox(height: 6),
           _buildStyledPdfTable(
-            headers: ['Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Notes'],
+            headers: ['Track', 'Main Task', 'Subtask', 'Description', 'Status', 'Assigned Persons', 'Initiated', 'Deadline', 'Finished', 'Duration', 'Notes'],
             rows: orderedRows.map((spec) {
               final t = spec.task;
+              final trackCode = trackByTaskId[t.id] ?? 'M';
               final deadlineStr = t.deadline != null ? _dateOnlyFormat.format(t.deadline!) : '-';
               final isDone = t.status == 'Completed';
               final finishedStr = isDone ? _dateOnlyFormat.format(t.updatedAt) : (t.status == 'Eliminated' ? 'Eliminated' : 'Open');
@@ -1320,6 +1336,7 @@ class ExportService {
 
               return (
                 [
+                  trackCode,
                   spec.mainTaskTitle,
                   spec.subtaskTitle,
                   t.description,
